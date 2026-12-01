@@ -1,5 +1,6 @@
 using Unity.XR.CoreUtils;
 using UnityEngine;
+using UnityEngine.XR.Interaction.Toolkit.Inputs.Simulation;
 using UnityEngine.XR.Management;
 
 namespace NewHeights
@@ -8,38 +9,50 @@ namespace NewHeights
     {
         public GameObject simulatorPrefab;
         public float walkSpeed = 1.4f;
-        public float handDrop = 0.28f;
+        public Vector3 leftHandOffset = new Vector3(-0.07f, -0.1f, 0.05f);
+        public Vector3 rightHandOffset = new Vector3(0.07f, -0.1f, 0.05f);
+
+        static GameObject _simulator;
 
         void Awake()
         {
             if (!simulatorPrefab) return;
             var manager = XRGeneralSettings.Instance ? XRGeneralSettings.Instance.Manager : null;
             if (manager && manager.activeLoader) return;
-            var sim = Instantiate(simulatorPrefab);
-            var driver = sim.GetComponentInChildren<UnityEngine.XR.Interaction.Toolkit.Inputs.Simulation.XRInteractionSimulator>();
-            if (driver)
+
+            if (!_simulator)
             {
-                driver.translateXSpeed = 0.5f;
-                driver.translateZSpeed = 0.5f;
-                driver.translateYSpeed = 0.4f;
-                driver.bodyTranslateMultiplier = walkSpeed / 0.5f;
+                _simulator = Instantiate(simulatorPrefab);
+                DontDestroyOnLoad(_simulator);
+                var driver = _simulator.GetComponentInChildren<XRInteractionSimulator>();
+                if (driver)
+                {
+                    driver.translateXSpeed = 0.5f;
+                    driver.translateZSpeed = 0.5f;
+                    driver.translateYSpeed = 0.4f;
+                    driver.bodyTranslateMultiplier = walkSpeed / 0.5f;
+                }
             }
-            LowerHands();
+            PlaceHands();
         }
 
-        void LowerHands()
+        void PlaceHands()
         {
             var origin = FindAnyObjectByType<XROrigin>();
             if (!origin || !origin.CameraFloorOffsetObject) return;
             var offsetRoot = origin.CameraFloorOffsetObject.transform;
-            var holder = new GameObject("Simulator Hand Offset").transform;
+            Hold(offsetRoot, "Left Controller", leftHandOffset);
+            Hold(offsetRoot, "Right Controller", rightHandOffset);
+        }
+
+        static void Hold(Transform offsetRoot, string name, Vector3 offset)
+        {
+            var controller = offsetRoot.Find(name);
+            if (!controller) return;
+            var holder = new GameObject(name + " Simulator Offset").transform;
             holder.SetParent(offsetRoot, false);
-            holder.localPosition = Vector3.down * handDrop;
-            foreach (var name in new[] { "Left Controller", "Right Controller" })
-            {
-                var controller = offsetRoot.Find(name);
-                if (controller) controller.SetParent(holder, false);
-            }
+            holder.localPosition = offset;
+            controller.SetParent(holder, false);
         }
     }
 }
