@@ -24,7 +24,7 @@ Material:
     serializedVersion: 3
     m_TexEnvs:
     - _BaseMap:
-        m_Texture: {fileID: 2800000, guid: 7b057a927e1cc4b4c9bf6ef51e1abd59, type: 3}
+        m_Texture: {fileID: 2800000, guid: f6623e85fa8797a4cac9a913751a3321, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     m_Ints: []
@@ -32,7 +32,7 @@ Material:
     - _BaySize: 1.8
     - _FloorHeight: 3.6
     m_Colors:
-    - _BaseColor: {r: 0.22, g: 0.25, b: 0.29, a: 1}
+    - _BaseColor: {r: 0.35, g: 0.38, b: 0.42, a: 1}
     - _GlassColor: {r: 0.35, g: 0.5, b: 0.62, a: 1}
     - _LitColor: {r: 0.6425, g: 0.725, b: 0.791, a: 1}
     - _WindowFill: {r: 0.7, g: 0.6, b: 0, a: 0}

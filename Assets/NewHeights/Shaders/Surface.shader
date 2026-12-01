@@ -5,6 +5,7 @@ Shader "NewHeights/Surface"
         _BaseColor("Tint", Color) = (1, 1, 1, 1)
         [NoScaleOffset] _BaseMap("Albedo", 2D) = "white" {}
         [NoScaleOffset] _BumpMap("Normal", 2D) = "bump" {}
+        [NoScaleOffset] _RoughMap("Roughness", 2D) = "black" {}
         _BumpScale("Normal Strength", Float) = 1
         _Tiling("Metres Per Tile", Float) = 2
         _Smoothness("Smoothness", Range(0, 1)) = 0.3
@@ -37,6 +38,7 @@ Shader "NewHeights/Surface"
 
             TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
             TEXTURE2D(_BumpMap); SAMPLER(sampler_BumpMap);
+            TEXTURE2D(_RoughMap); SAMPLER(sampler_RoughMap);
 
             CBUFFER_START(UnityPerMaterial)
                 half4 _BaseColor;
@@ -101,6 +103,11 @@ Shader "NewHeights/Surface"
                     SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, uvY).rgb * blend.y +
                     SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, uvZ).rgb * blend.z;
 
+                half rough =
+                    SAMPLE_TEXTURE2D(_RoughMap, sampler_RoughMap, uvX).r * blend.x +
+                    SAMPLE_TEXTURE2D(_RoughMap, sampler_RoughMap, uvY).r * blend.y +
+                    SAMPLE_TEXTURE2D(_RoughMap, sampler_RoughMap, uvZ).r * blend.z;
+
                 half3 tX = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, uvX), _BumpScale);
                 half3 tY = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, uvY), _BumpScale);
                 half3 tZ = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, uvZ), _BumpScale);
@@ -127,7 +134,7 @@ Shader "NewHeights/Surface"
                 SurfaceData surf = (SurfaceData)0;
                 surf.albedo = albedo * _BaseColor.rgb;
                 surf.metallic = _Metallic;
-                surf.smoothness = _Smoothness;
+                surf.smoothness = saturate((1 - rough) * _Smoothness);
                 surf.occlusion = 1;
                 surf.emission = _EmissionColor.rgb;
                 surf.alpha = 1;

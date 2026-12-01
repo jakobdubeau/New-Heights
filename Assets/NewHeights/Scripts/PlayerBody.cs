@@ -176,7 +176,14 @@ namespace NewHeights
             var shoulder = neck + Vector3.down * 0.06f + right * side * ShoulderWidth;
             Vector3 wrist;
             Quaternion handRot;
-            if (controller && controller.gameObject.activeInHierarchy)
+            var virtualHand = controller ? controller.GetComponent<VirtualHand>() : null;
+            if (virtualHand && virtualHand.Wrist)
+            {
+                handRot = virtualHand.Wrist.rotation;
+                wrist = virtualHand.Wrist.position + handRot * new Vector3(0, -0.006f, 0.04f);
+                if (hand.gameObject.activeSelf) hand.gameObject.SetActive(false);
+            }
+            else if (controller && controller.gameObject.activeInHierarchy)
             {
                 handRot = controller.rotation;
                 wrist = controller.position + handRot * new Vector3(0, -0.025f, -0.085f);
@@ -189,7 +196,7 @@ namespace NewHeights
             wrist = Reach(shoulder, wrist, UpperArm + Forearm);
             var elbow = Joint(shoulder, wrist, UpperArm, Forearm, shoulder + Vector3.down * 0.4f + right * side * 0.25f - fwd * 0.25f);
             Limb(upper, shoulder, elbow, 0.1f, fwd);
-            Limb(fore, elbow, wrist, 0.075f, fwd);
+            Limb(fore, elbow, wrist, 0.085f, fwd);
             hand.position = wrist + handRot * new Vector3(0, -0.005f, 0.045f);
             hand.rotation = handRot;
             hand.localScale = new Vector3(0.075f, 0.09f, 0.11f);
