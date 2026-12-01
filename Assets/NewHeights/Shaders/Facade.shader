@@ -3,6 +3,7 @@ Shader "NewHeights/Facade"
     Properties
     {
         _BaseColor("Wall", Color) = (0.8, 0.78, 0.72, 1)
+        [NoScaleOffset] _BaseMap("Wall Texture", 2D) = "white" {}
         _GlassColor("Glass", Color) = (0.18, 0.24, 0.32, 1)
         _LitColor("Lit Glass", Color) = (0.55, 0.62, 0.7, 1)
         _FloorHeight("Floor Height", Float) = 3.3
@@ -19,15 +20,20 @@ Shader "NewHeights/Facade"
             Tags { "LightMode" = "UniversalForward" }
 
             HLSLPROGRAM
+            #pragma target 3.5
             #pragma vertex vert
             #pragma fragment frag
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
+            #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
+            #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
             #pragma multi_compile_fog
             #pragma multi_compile_instancing
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+
+            TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
 
             CBUFFER_START(UnityPerMaterial)
                 half4 _BaseColor;
@@ -76,12 +82,14 @@ Shader "NewHeights/Facade"
             {
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
                 float3 n = normalize(i.normalWS);
-                half3 albedo = _BaseColor.rgb;
-                half glass = 0;
+                float u = abs(n.x) > abs(n.z) ? i.positionWS.z : i.positionWS.x;
+                float2 wallUV = abs(n.y) > 0.5 ? i.positionWS.xz : float2(u, i.positionWS.y);
+                half3 albedo = _BaseColor.rgb * SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, wallUV / 3).rgb;
+                half smooth = 0.15;
+                half metal = 0;
 
                 if (abs(n.y) < 0.5)
                 {
-                    float u = abs(n.x) > abs(n.z) ? i.positionWS.z : i.positionWS.x;
                     float2 cell = float2(u / _BaySize, i.positionWS.y / _FloorHeight);
                     float2 f = frac(cell);
                     float2 m = (1 - _WindowFill.xy) * 0.5;
@@ -89,22 +97,36 @@ Shader "NewHeights/Facade"
                     {
                         float h = Hash(floor(cell));
                         albedo = lerp(_GlassColor.rgb, _LitColor.rgb, step(0.8, h) * 0.6 + h * 0.25);
-                        glass = 1;
+                        smooth = 0.93;
+                        metal = 0.2;
+                    }
+                    else if (f.y < m.y * 0.6)
+                    {
+                        albedo *= 0.82;
                     }
                 }
 
-                Light light = GetMainLight(TransformWorldToShadowCoord(i.positionWS));
-                half ndl = saturate(dot(n, light.direction));
-                half3 color = albedo * (light.color * ndl * light.shadowAttenuation + SampleSH(n));
+                InputData input = (InputData)0;
+                input.positionWS = i.positionWS;
+                input.positionCS = i.positionCS;
+                input.normalWS = n;
+                input.viewDirectionWS = SafeNormalize(GetWorldSpaceViewDir(i.positionWS));
+                input.shadowCoord = TransformWorldToShadowCoord(i.positionWS);
+                input.fogCoord = i.fogFactor;
+                input.bakedGI = SampleSH(n);
+                input.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(i.positionCS);
+                input.shadowMask = half4(1, 1, 1, 1);
 
-                if (glass > 0)
-                {
-                    float3 view = normalize(GetWorldSpaceViewDir(i.positionWS));
-                    float fresnel = pow(1 - saturate(dot(n, view)), 3);
-                    color += SampleSH(reflect(-view, n)) * (0.15 + 0.5 * fresnel);
-                }
+                SurfaceData surf = (SurfaceData)0;
+                surf.albedo = albedo;
+                surf.metallic = metal;
+                surf.smoothness = smooth;
+                surf.occlusion = 1;
+                surf.alpha = 1;
+                surf.normalTS = half3(0, 0, 1);
 
-                return half4(MixFog(color, i.fogFactor), 1);
+                half4 color = UniversalFragmentPBR(input, surf);
+                return half4(MixFog(color.rgb, i.fogFactor), 1);
             }
             ENDHLSL
         }

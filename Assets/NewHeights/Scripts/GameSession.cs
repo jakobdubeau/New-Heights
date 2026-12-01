@@ -19,7 +19,7 @@ namespace NewHeights
         public static readonly LevelDef[] Levels =
         {
             new LevelDef { Scene = "L1_Balcony",    Title = "1. The Balcony",       Task = "Place the 3 flower pots on the planters at the edge of the balcony.", Heights = new[] { 4f, 8f, 15f } },
-            new LevelDef { Scene = "L2_Bridge",     Title = "2. The Canyon Bridge", Task = "Cross the bridge, collect the 3 glowing tokens and ring the bell on the far side.", Heights = new[] { 20f, 40f, 80f } },
+            new LevelDef { Scene = "L2_Bridge",     Title = "2. The Canyon Bridge", Task = "Carry the backpack across the bridge, look down at the river and ring the bell.", Heights = new[] { 20f, 40f, 80f } },
             new LevelDef { Scene = "L3_Skyscraper", Title = "3. The Skyscraper",    Task = "Walk out on the beam, grab the toolbox at the end and bring it back to the table on the roof.", Heights = new[] { 60f, 120f, 250f } },
         };
 

@@ -9,19 +9,15 @@ namespace NewHeights
     public class LevelTask : MonoBehaviour
     {
         public int levelIndex;
-        public Transform panelAnchor;
-        public Material breathMaterial;
+        public Vector3 hudOffset = new Vector3(-0.2f, 0.15f, 0.6f);
+        public float hudScale = 0.00042f;
 
         public static LevelTask Current { get; private set; }
         public bool IsComplete { get; private set; }
 
         TaskGoal[] _goals;
-        TMP_Text _checklist, _status, _breathText;
-        Button _returnButton;
-        Transform _orb;
+        TMP_Text _checklist, _footer;
         float _refresh;
-
-        const float BreatheIn = 4f, BreatheOut = 6f;
 
         void Awake() => Current = this;
 
@@ -34,65 +30,42 @@ namespace NewHeights
         {
             _goals = FindObjectsByType<TaskGoal>(FindObjectsInactive.Exclude).OrderBy(g => g.order).ToArray();
             foreach (var g in _goals) g.Completed += OnGoalCompleted;
-            BuildPanel();
-            BuildBreathingGuide();
+            BuildHud();
             RefreshChecklist();
         }
 
-        void BuildPanel()
+        void BuildHud()
         {
+            var cam = Camera.main;
             var def = GameSession.Levels[levelIndex];
-            var a = panelAnchor ? panelAnchor : transform;
-            var panel = UIFactory.Panel("Level Panel", null, a.position, a.rotation, new Vector2(900, 760));
+            var hud = UIFactory.Panel("Level HUD", null, Vector3.zero, Quaternion.identity, new Vector2(620, 300), false);
+            hud.GetComponent<Image>().color = new Color(0.05f, 0.07f, 0.1f, 0.72f);
+            var layout = hud.GetComponent<VerticalLayoutGroup>();
+            layout.padding = new RectOffset(28, 28, 20, 22);
+            layout.spacing = 8;
 
-            UIFactory.Label(panel, def.Title, 58, FontStyles.Bold);
             float h = def.HeightFor(GameSession.Exposure);
-            UIFactory.Label(panel, $"Height: {h:0} m  ({GameSession.Exposure} exposure, railings {(GameSession.Railings ? "on" : "off")})", 30)
-                .color = new Color(0.75f, 0.85f, 1f);
-            _checklist = UIFactory.Label(panel, "", 36, FontStyles.Normal, TextAlignmentOptions.Left);
-            _status = UIFactory.Label(panel, "Leave at any time with the Menu button (Esc on keyboard).", 28);
-            _status.color = new Color(0.8f, 0.8f, 0.8f);
+            UIFactory.Label(hud, $"{def.Title}  <size=24><color=#9FB8D8>{h:0} m</color></size>", 36, FontStyles.Bold, TextAlignmentOptions.Left);
+            _checklist = UIFactory.Label(hud, "", 27, FontStyles.Normal, TextAlignmentOptions.Left);
+            _footer = UIFactory.Label(hud, "Menu / Esc: leave level", 22, FontStyles.Italic, TextAlignmentOptions.Left);
+            _footer.color = new Color(0.7f, 0.75f, 0.8f);
 
-            var row = UIFactory.Row(panel, 96);
-            _returnButton = UIFactory.Button(row, "Leave level", ReturnToHub, 38, UIFactory.DangerColor);
-        }
-
-        void BuildBreathingGuide()
-        {
-            var a = panelAnchor ? panelAnchor : transform;
-            var pos = a.position + a.right * 0.66f + Vector3.up * 0.12f;
-            var orb = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            orb.name = "Breathing Orb";
-            Destroy(orb.GetComponent<Collider>());
-            orb.transform.position = pos;
-            if (breathMaterial) orb.GetComponent<MeshRenderer>().sharedMaterial = breathMaterial;
-            orb.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            _orb = orb.transform;
-
-            var label = UIFactory.Panel("Breathing Label", null, pos + Vector3.down * 0.2f, a.rotation, new Vector2(320, 80));
-            label.GetComponent<Image>().color = new Color(0, 0, 0, 0);
-            label.GetComponent<VerticalLayoutGroup>().padding = new RectOffset(0, 0, 0, 0);
-            _breathText = UIFactory.Label(label, "Breathe in", 34, FontStyles.Italic);
-            _breathText.color = new Color(0.75f, 0.9f, 1f);
+            if (cam)
+            {
+                hud.SetParent(cam.transform, false);
+                hud.localPosition = hudOffset;
+                hud.localRotation = Quaternion.LookRotation(hudOffset.normalized, Vector3.up);
+                hud.localScale = Vector3.one * hudScale;
+                foreach (var g in hud.GetComponentsInChildren<Graphic>()) g.raycastTarget = false;
+            }
         }
 
         void Update()
         {
-            if (_orb)
-            {
-                float t = Time.time % (BreatheIn + BreatheOut);
-                bool inhale = t < BreatheIn;
-                float k = inhale ? Mathf.SmoothStep(0, 1, t / BreatheIn) : Mathf.SmoothStep(1, 0, (t - BreatheIn) / BreatheOut);
-                _orb.localScale = Vector3.one * Mathf.Lerp(0.07f, 0.17f, k);
-                _breathText.text = inhale ? "Breathe in..." : "...and out";
-            }
-
             _refresh -= Time.deltaTime;
-            if (_refresh <= 0)
-            {
-                _refresh = 0.2f;
-                RefreshChecklist();
-            }
+            if (_refresh > 0) return;
+            _refresh = 0.2f;
+            RefreshChecklist();
         }
 
         void RefreshChecklist()
@@ -106,12 +79,10 @@ namespace NewHeights
                 bool all = done == goals.Length;
                 string detail = "";
                 if (!all && goals[0].kind == GoalKind.Gaze)
-                    detail = $"  ({goals[0].GazeTime:0.0} / {goals[0].gazeSeconds:0} s)";
-                else if (goals.Length > 1)
-                    detail = $"  ({done}/{goals.Length})";
-                sb.AppendLine(all
-                    ? $"<color=#7FE39A>- <s>{group.Key}</s>  done</color>"
-                    : $"- {group.Key}{detail}");
+                    detail = $"  <color=#9FB8D8>{goals[0].GazeTime:0.0}/{goals[0].gazeSeconds:0}s</color>";
+                else if (!all && goals.Length > 1)
+                    detail = $"  <color=#9FB8D8>{done}/{goals.Length}</color>";
+                sb.AppendLine(all ? $"<color=#7FE39A>+ <s>{group.Key}</s></color>" : $"- {group.Key}{detail}");
             }
             _checklist.text = sb.ToString().TrimEnd();
         }
@@ -123,11 +94,24 @@ namespace NewHeights
 
             IsComplete = true;
             GameSession.Completed[levelIndex] = true;
-            ProceduralAudio.PlayAt(ProceduralAudio.Chime, Camera.main ? Camera.main.transform.position : transform.position, 0.6f);
-            _status.text = "Task complete. Stay as long as you like, then return to the hub.";
-            _status.color = new Color(0.6f, 1f, 0.7f);
-            UIFactory.SetButtonText(_returnButton, "Return to hub");
-            UIFactory.SetButtonColor(_returnButton, UIFactory.SelectedColor);
+            var cam = Camera.main;
+            ProceduralAudio.PlayAt(ProceduralAudio.Chime, cam ? cam.transform.position : transform.position, 0.6f);
+            _footer.text = "<color=#7FE39A>Level complete!</color>  Menu / Esc: return to hub";
+            ShowCompletePanel(cam);
+        }
+
+        void ShowCompletePanel(Camera cam)
+        {
+            if (!cam) return;
+            var fwd = cam.transform.forward;
+            fwd.y = 0;
+            fwd = fwd.sqrMagnitude < 0.01f ? Vector3.forward : fwd.normalized;
+            var pos = cam.transform.position + fwd * 1.3f + Vector3.down * 0.15f;
+            var panel = UIFactory.Panel("Complete Panel", null, pos, Quaternion.LookRotation(fwd), new Vector2(760, 300));
+            UIFactory.Label(panel, "Level complete!", 60, FontStyles.Bold).color = new Color(0.6f, 1f, 0.7f);
+            UIFactory.Label(panel, "Stay as long as you like.", 30);
+            var row = UIFactory.Row(panel, 90);
+            UIFactory.Button(row, "Return to hub", ReturnToHub, 38, UIFactory.SelectedColor);
         }
 
         public void ReturnToHub() => SceneFlow.ReturnToHub(levelIndex, IsComplete);

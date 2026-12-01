@@ -21,7 +21,7 @@ namespace NewHeights
             es.AddComponent<XRUIInputModule>();
         }
 
-        public static RectTransform Panel(string name, Transform parent, Vector3 worldPos, Quaternion worldRot, Vector2 sizePx)
+        public static RectTransform Panel(string name, Transform parent, Vector3 worldPos, Quaternion worldRot, Vector2 sizePx, bool interactive = true)
         {
             EnsureEventSystem();
             var go = new GameObject(name, typeof(RectTransform));
@@ -30,8 +30,11 @@ namespace NewHeights
             canvas.renderMode = RenderMode.WorldSpace;
             canvas.worldCamera = Camera.main;
             go.AddComponent<CanvasScaler>().dynamicPixelsPerUnit = 3;
-            go.AddComponent<TrackedDeviceGraphicRaycaster>();
-            go.AddComponent<GraphicRaycaster>();
+            if (interactive)
+            {
+                go.AddComponent<TrackedDeviceGraphicRaycaster>();
+                go.AddComponent<GraphicRaycaster>();
+            }
 
             var rt = (RectTransform)go.transform;
             rt.sizeDelta = sizePx;
