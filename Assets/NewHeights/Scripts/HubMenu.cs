@@ -35,7 +35,7 @@ namespace NewHeights
             _exposureButtons.Clear();
 
             UIFactory.Label(_panel, "New Heights", 80, FontStyles.Bold);
-            UIFactory.Label(_panel, message ?? "Face your fear of heights one step at a time. You are always in control: leave any level whenever you want.", 30)
+            UIFactory.Label(_panel, message ?? "Leave any level at any time with the Menu button (Esc on keyboard).", 30)
                 .color = message != null ? new Color(0.6f, 1f, 0.7f) : new Color(0.8f, 0.85f, 0.9f);
 
             UIFactory.Label(_panel, "Exposure", 34, FontStyles.Bold);

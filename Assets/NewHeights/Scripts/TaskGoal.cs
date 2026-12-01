@@ -6,13 +6,19 @@ using UnityEngine.XR.Interaction.Toolkit.Interactors;
 
 namespace NewHeights
 {
-    public enum GoalKind { SocketFilled, Collected, Pressed }
+    public enum GoalKind { SocketFilled, Collected, Pressed, Gaze }
 
     public class TaskGoal : MonoBehaviour
     {
         public GoalKind kind;
+        public string label;
+        public int order;
+        public Transform gazeTarget;
+        public float gazeSeconds = 5f;
+        public float gazeAngle = 22f;
 
         public bool IsDone { get; private set; }
+        public float GazeTime { get; private set; }
         public event Action<TaskGoal> Completed;
 
         void Start()
@@ -31,11 +37,27 @@ namespace NewHeights
             }
         }
 
+        void Update()
+        {
+            if (kind != GoalKind.Gaze || IsDone || !gazeTarget) return;
+            var cam = Camera.main;
+            if (!cam) return;
+            var fwd = cam.transform.forward;
+            var to = gazeTarget.position - cam.transform.position;
+            if (fwd.y < -0.35f && Vector3.Angle(fwd, to) < gazeAngle)
+            {
+                GazeTime += Time.deltaTime;
+                if (GazeTime >= gazeSeconds) Complete();
+            }
+        }
+
         public void Complete()
         {
             if (IsDone) return;
             IsDone = true;
-            ProceduralAudio.PlayAt(kind == GoalKind.Collected ? ProceduralAudio.Pop : ProceduralAudio.Chime, transform.position, 0.5f);
+            GazeTime = gazeSeconds;
+            ProceduralAudio.PlayAt(kind == GoalKind.Collected ? ProceduralAudio.Pop : ProceduralAudio.Chime,
+                kind == GoalKind.Gaze && Camera.main ? Camera.main.transform.position : transform.position, 0.5f);
             Completed?.Invoke(this);
             if (kind == GoalKind.Collected) StartCoroutine(Vanish());
         }
