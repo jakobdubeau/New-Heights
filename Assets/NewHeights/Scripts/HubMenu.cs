@@ -61,7 +61,7 @@ namespace NewHeights
                     GameSession.Completed[i] ? UIFactory.SelectedColor : UIFactory.ButtonColor);
             }
 
-            UIFactory.Label(_panel, "Tip: repeat a level until your anxiety rating drops, then raise the exposure or move to the next level.", 26)
+            UIFactory.Label(_panel, "Tip: repeat a level until your discomfort rating drops, then raise the exposure or move to the next level.", 26)
                 .color = new Color(0.7f, 0.75f, 0.8f);
 
             for (int i = 0; i < _exposureButtons.Count; i++)
@@ -72,7 +72,7 @@ namespace NewHeights
         static string Status(int i)
         {
             string done = GameSession.Completed[i] ? "Completed" : GameSession.Attempts[i] > 0 ? "Attempted" : "Not tried yet";
-            string rating = GameSession.Ratings[i] >= 0 ? $"  |  last anxiety {GameSession.Ratings[i]}/10" : "";
+            string rating = GameSession.Ratings[i] >= 0 ? $"  |  last discomfort {GameSession.Ratings[i]}/10" : "";
             return done + rating;
         }
 
@@ -83,8 +83,8 @@ namespace NewHeights
             UIFactory.Clear(_panel);
 
             UIFactory.Label(_panel, GameSession.PendingRatingCompleted ? "Level complete!" : "Welcome back", 70, FontStyles.Bold);
-            UIFactory.Label(_panel, $"How anxious did you feel during {def.Title}?", 40);
-            UIFactory.Label(_panel, "0 = completely calm     10 = extreme fear", 30).color = new Color(0.8f, 0.85f, 0.9f);
+            UIFactory.Label(_panel, $"How uncomfortable did you feel during {def.Title}?", 40);
+            UIFactory.Label(_panel, "0 = no discomfort     10 = extreme discomfort", 30).color = new Color(0.8f, 0.85f, 0.9f);
 
             for (int start = 0; start <= 10; start += 6)
             {
@@ -108,10 +108,10 @@ namespace NewHeights
             GameSession.PendingRatingLevel = -1;
 
             string msg;
-            if (previous >= 0 && value < previous) msg = $"Your anxiety went down from {previous} to {value}. That is real progress!";
-            else if (previous >= 0 && value > previous) msg = $"Anxiety {value}/10 (was {previous}). That's okay, try a lower exposure or repeat the level.";
-            else if (value <= 3 && GameSession.Completed[level]) msg = $"Anxiety {value}/10. You're ready for more exposure or the next level!";
-            else msg = $"Anxiety {value}/10 recorded. Repeat the level whenever you're ready.";
+            if (previous >= 0 && value < previous) msg = $"Your discomfort went down from {previous} to {value}. That is real progress!";
+            else if (previous >= 0 && value > previous) msg = $"Discomfort {value}/10 (was {previous}). That's okay, try a lower exposure or repeat the level.";
+            else if (value <= 3 && GameSession.Completed[level]) msg = $"Discomfort {value}/10. You're ready for more exposure or the next level!";
+            else msg = $"Discomfort {value}/10 recorded. Repeat the level whenever you're ready.";
             ShowMenu(msg);
         }
     }
