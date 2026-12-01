@@ -21,12 +21,6 @@ namespace NewHeights
             if (GameSession.PendingRatingLevel >= 0) ShowRating();
             else ShowMenu();
 
-            var src = gameObject.AddComponent<AudioSource>();
-            src.clip = ProceduralAudio.Wind;
-            src.loop = true;
-            src.volume = 0.025f;
-            src.pitch = 0.8f;
-            src.Play();
         }
 
         void ShowMenu(string message = null)

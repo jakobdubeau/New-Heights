@@ -56,7 +56,24 @@ namespace NewHeights
                 hud.localPosition = hudOffset;
                 hud.localRotation = Quaternion.LookRotation(hudOffset.normalized, Vector3.up);
                 hud.localScale = Vector3.one * hudScale;
-                foreach (var g in hud.GetComponentsInChildren<Graphic>()) g.raycastTarget = false;
+                var overlay = new Material(Shader.Find("UI/Default"));
+                overlay.SetFloat("unity_GUIZTestMode", (float)UnityEngine.Rendering.CompareFunction.Always);
+                foreach (var g in hud.GetComponentsInChildren<Graphic>())
+                {
+                    g.raycastTarget = false;
+                    if (g is TMP_Text t)
+                    {
+                        var m = new Material(t.fontSharedMaterial);
+                        m.SetFloat("unity_GUIZTestMode", (float)UnityEngine.Rendering.CompareFunction.Always);
+                        m.renderQueue = 4001;
+                        t.fontMaterial = m;
+                    }
+                    else
+                    {
+                        g.material = overlay;
+                        overlay.renderQueue = 4000;
+                    }
+                }
             }
         }
 

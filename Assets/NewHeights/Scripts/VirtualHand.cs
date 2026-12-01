@@ -13,6 +13,7 @@ namespace NewHeights
         public GameObject hideWhenActive;
         public Vector3 palmOffset = new Vector3(0.032f, -0.01f, -0.02f);
         public Vector3 tilt = new Vector3(-15f, 0f, 0f);
+        public Material sleeve;
 
         public Transform Wrist { get; private set; }
 
@@ -39,6 +40,7 @@ namespace NewHeights
 
             string p = left ? "L_" : "R_";
             Wrist = Find(model.transform, p + "Wrist");
+            if (sleeve) BuildSleeve();
             var palmSide = left ? -1f : 1f;
             var rot = Quaternion.Euler(tilt) * Quaternion.Euler(0, 0, left ? 90f : -90f);
             var offset = new Vector3(palmOffset.x * palmSide, palmOffset.y, palmOffset.z);
@@ -58,6 +60,21 @@ namespace NewHeights
             _trigger = new InputAction("Trigger", InputActionType.Value, $"<XRController>{hand}/trigger");
             _grip.Enable();
             _trigger.Enable();
+        }
+
+        void BuildSleeve()
+        {
+            var cuff = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            cuff.name = "Sleeve";
+            Destroy(cuff.GetComponent<Collider>());
+            cuff.transform.SetParent(Wrist, false);
+            var ls = Wrist.lossyScale;
+            cuff.transform.localPosition = new Vector3(0, -0.006f / ls.y, -0.1f / ls.z);
+            cuff.transform.localRotation = Quaternion.Euler(90, 0, 0);
+            cuff.transform.localScale = new Vector3(0.072f / ls.x, 0.11f / ls.z, 0.064f / ls.y);
+            var r = cuff.GetComponent<MeshRenderer>();
+            r.sharedMaterial = sleeve;
+            r.shadowCastingMode = ShadowCastingMode.On;
         }
 
         static Transform Find(Transform root, string name)

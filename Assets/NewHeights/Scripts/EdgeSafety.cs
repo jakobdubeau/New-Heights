@@ -10,6 +10,7 @@ namespace NewHeights
         public float probeRadius = 0.45f;
         public float probeDistance = 2.4f;
         public float graceSeconds = 0.75f;
+        public LayerMask groundMask = ~0;
 
         XROrigin _origin;
         float _unsupported;
@@ -21,7 +22,7 @@ namespace NewHeights
         {
             if (_resetting || !_origin.Camera) return;
             var head = _origin.Camera.transform.position;
-            bool supported = Physics.SphereCast(head, probeRadius, Vector3.down, out _, probeDistance, ~0, QueryTriggerInteraction.Ignore);
+            bool supported = Physics.SphereCast(head, probeRadius, Vector3.down, out _, probeDistance, groundMask, QueryTriggerInteraction.Ignore);
             _unsupported = supported ? 0f : _unsupported + Time.deltaTime;
             if (_unsupported > graceSeconds) BeginRespawn();
         }

@@ -7,6 +7,7 @@ namespace NewHeights
     {
         public Material shirt, pants, shoes, skin;
         public Transform leftController, rightController;
+        public LayerMask groundMask = ~0;
 
         const float UpperArm = 0.29f, Forearm = 0.27f, Thigh = 0.44f, Shin = 0.43f;
         const float TorsoLength = 0.52f, ShoulderWidth = 0.19f, HipWidth = 0.1f;
@@ -51,7 +52,7 @@ namespace NewHeights
             go.transform.SetParent(_root, false);
             var r = go.GetComponent<MeshRenderer>();
             if (mat) r.sharedMaterial = mat;
-            r.shadowCastingMode = ShadowCastingMode.On;
+            r.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
             return go.transform;
         }
 
@@ -72,7 +73,9 @@ namespace NewHeights
             go.transform.SetParent(parent, false);
             go.transform.localPosition = pos;
             go.transform.localScale = scale;
-            if (mat) go.GetComponent<MeshRenderer>().sharedMaterial = mat;
+            var r = go.GetComponent<MeshRenderer>();
+            if (mat) r.sharedMaterial = mat;
+            r.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
         }
 
         static void Limb(Transform t, Vector3 a, Vector3 b, float thickness, Vector3 up)
@@ -149,7 +152,7 @@ namespace NewHeights
         float FindFloor(Vector3 from)
         {
             float floor = transform.position.y, best = float.MaxValue;
-            foreach (var h in Physics.RaycastAll(from, Vector3.down, 3f, ~0, QueryTriggerInteraction.Ignore))
+            foreach (var h in Physics.RaycastAll(from, Vector3.down, 3f, groundMask, QueryTriggerInteraction.Ignore))
             {
                 if (h.collider.transform.IsChildOf(transform)) continue;
                 if (h.collider.attachedRigidbody && !h.collider.attachedRigidbody.isKinematic) continue;
