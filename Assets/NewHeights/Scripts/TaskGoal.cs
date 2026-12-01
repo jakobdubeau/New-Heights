@@ -35,7 +35,7 @@ namespace NewHeights
         {
             if (IsDone) return;
             IsDone = true;
-            ProceduralAudio.PlayAt(kind == GoalKind.Collected ? ProceduralAudio.Pop : ProceduralAudio.Chime, transform.position, 0.8f);
+            ProceduralAudio.PlayAt(kind == GoalKind.Collected ? ProceduralAudio.Pop : ProceduralAudio.Chime, transform.position, 0.5f);
             Completed?.Invoke(this);
             if (kind == GoalKind.Collected) StartCoroutine(Vanish());
         }

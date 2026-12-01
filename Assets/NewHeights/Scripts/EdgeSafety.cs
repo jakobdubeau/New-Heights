@@ -23,10 +23,10 @@ namespace NewHeights
             var head = _origin.Camera.transform.position;
             bool supported = Physics.SphereCast(head, probeRadius, Vector3.down, out _, probeDistance, ~0, QueryTriggerInteraction.Ignore);
             _unsupported = supported ? 0f : _unsupported + Time.deltaTime;
-            if (_unsupported > graceSeconds) Reset();
+            if (_unsupported > graceSeconds) BeginRespawn();
         }
 
-        void Reset()
+        void BeginRespawn()
         {
             _resetting = true;
             if (ScreenFader.Instance) ScreenFader.Instance.FadeOut(Respawn);

@@ -24,7 +24,7 @@ namespace NewHeights
             var src = gameObject.AddComponent<AudioSource>();
             src.clip = ProceduralAudio.Wind;
             src.loop = true;
-            src.volume = 0.06f;
+            src.volume = 0.025f;
             src.pitch = 0.8f;
             src.Play();
         }

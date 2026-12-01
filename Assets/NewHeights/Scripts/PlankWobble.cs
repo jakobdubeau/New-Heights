@@ -30,7 +30,7 @@ namespace NewHeights
             if (onPlank && Time.time > _nextCreak)
             {
                 _nextCreak = Time.time + creakInterval * Random.Range(0.7f, 1.3f);
-                ProceduralAudio.PlayAt(ProceduralAudio.Creak, cam.transform.position + Vector3.down * 1.5f, 0.5f);
+                ProceduralAudio.PlayAt(ProceduralAudio.Creak, cam.transform.position + Vector3.down * 1.5f, 0.3f);
             }
         }
     }

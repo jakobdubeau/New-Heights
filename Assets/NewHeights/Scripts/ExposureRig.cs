@@ -7,7 +7,6 @@ namespace NewHeights
         public int levelIndex;
         public Transform below;
         public GameObject[] railings;
-        public Vector2 windVolume = new Vector2(0.12f, 0.75f);
 
         public float Height { get; private set; }
 
@@ -26,7 +25,7 @@ namespace NewHeights
             src.clip = ProceduralAudio.Wind;
             src.loop = true;
             src.spatialBlend = 0f;
-            src.volume = Mathf.Lerp(windVolume.x, windVolume.y, k);
+            src.volume = Mathf.Lerp(0.04f, 0.3f, k);
             src.pitch = Mathf.Lerp(0.9f, 1.15f, k);
             src.Play();
         }
