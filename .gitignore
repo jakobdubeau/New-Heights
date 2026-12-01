@@ -112,3 +112,9 @@ InitTestScene*.unity*
 
 # Auto-generated cache in Assets folder
 /[Aa]ssets/[Ss]ceneDependencyCache*
+
+# Claude Code / agent tooling (editor-time helper scripts, screenshots, local config)
+/AgentScripts/
+/Screenshots/
+/.claude/
+/CLAUDE.md
