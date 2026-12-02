@@ -127,7 +127,7 @@ namespace NewHeights
             fwd.y = 0;
             fwd = fwd.sqrMagnitude < 0.01f ? Vector3.forward : fwd.normalized;
             var pos = cam.transform.position + fwd * 1.3f + Vector3.down * 0.15f;
-            var panel = UIFactory.Panel("Complete Panel", null, pos, Quaternion.LookRotation(fwd), new Vector2(720, 300));
+            var panel = UIFactory.Panel("Complete Panel", transform, pos, Quaternion.LookRotation(fwd), new Vector2(720, 300));
             UIFactory.Title(panel, "Level complete", 56).color = UIFactory.AccentColor;
             UIFactory.Muted(panel, "Take a moment to look around. Return whenever you are ready.", 26);
             var row = UIFactory.Row(panel, 84);

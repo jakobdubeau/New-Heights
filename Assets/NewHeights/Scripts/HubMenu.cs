@@ -15,6 +15,10 @@ namespace NewHeights
 
         void Start()
         {
+            foreach (var canvas in FindObjectsByType<Canvas>(FindObjectsInactive.Include))
+                if (canvas.name == "Complete Panel" && canvas.transform.parent == null)
+                    Destroy(canvas.gameObject);
+
             var a = panelAnchor ? panelAnchor : transform;
             _panel = UIFactory.Panel("Hub Menu", null, a.position, a.rotation, new Vector2(1300, 1120));
 
