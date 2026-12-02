@@ -12,6 +12,17 @@ namespace NewHeights
         public LayerMask groundMask = ~0;
         public float defaultEyeHeight = 1.62f;
         public Vector3 eyeOffsetUnits = new Vector3(0f, 0.42f, 0.62f);
+        public float stepThreshold = 0.26f;
+        public float turnThreshold = 32f;
+        public float stepHeight = 0.09f;
+        public Footsteps footsteps;
+
+        class FootState
+        {
+            public Vector3 planted, from, to;
+            public float yaw, fromYaw, toYaw, t = 1f, duration = 0.28f, idle;
+            public bool Moving => t < 1f;
+        }
 
         Transform _root, _body, _head;
         Transform _upperArmL, _lowerArmL, _palmL, _upperArmR, _lowerArmR, _palmR;
@@ -24,7 +35,10 @@ namespace NewHeights
         Vector3 _eyeLocal, _bodyLocal;
         Quaternion _footRestL, _footRestR;
         float _footHeight, _hipHalfWidth;
-        Vector3 _plantL, _plantR;
+        readonly FootState _left = new FootState(), _right = new FootState();
+        Vector3 _lastHead, _velocity;
+        bool _lastWasLeft;
+        float _bob;
         float _yaw, _calibration;
         int _calibrationFrames;
         bool _ready;
@@ -69,6 +83,7 @@ namespace NewHeights
             var fingerEnd = Find("Fingers.L_end");
             _handLength = fingerEnd ? Vector3.Distance(_palmL.position, fingerEnd.position) : 0.5f;
             SetScale(defaultEyeHeight);
+            if (!footsteps) footsteps = GetComponent<Footsteps>();
         }
 
         static InputAction Bind(string path)
@@ -137,15 +152,34 @@ namespace NewHeights
 
             _head.localScale = Vector3.one * 0.0001f;
 
-            var pelvis = _body.position;
-            var targetL = new Vector3(pelvis.x, floor, pelvis.z) - right * _hipHalfWidth * s;
-            var targetR = new Vector3(pelvis.x, floor, pelvis.z) + right * _hipHalfWidth * s;
-            if (!_ready) { _plantL = targetL; _plantR = targetR; }
-            Step(ref _plantL, targetL);
-            Step(ref _plantR, targetR);
+            var flatHead = new Vector3(head.x, 0, head.z);
+            var moved = flatHead - _lastHead;
+            _lastHead = flatHead;
+            bool teleported = moved.magnitude > 0.8f;
+            if (!teleported && Time.deltaTime > 0f)
+                _velocity = Vector3.Lerp(_velocity, moved / Time.deltaTime, Mathf.Clamp01(10f * Time.deltaTime));
+            if (teleported) _velocity = Vector3.zero;
 
-            Leg(_upperLegL, _lowerLegL, _ankleL, _footL, _footRestL, _plantL, fwd, rot);
-            Leg(_upperLegR, _lowerLegR, _ankleR, _footR, _footRestR, _plantR, fwd, rot);
+            var pelvis = _body.position;
+            var ground = new Vector3(pelvis.x, floor, pelvis.z);
+            var homeL = ground - right * _hipHalfWidth * s + fwd * 0.02f;
+            var homeR = ground + right * _hipHalfWidth * s + fwd * 0.02f;
+            if (!_ready || teleported)
+            {
+                Plant(_left, homeL, _yaw, teleported);
+                Plant(_right, homeR, _yaw, false);
+            }
+            UpdateFeet(homeL, homeR, head.y);
+
+            float bob = (_left.Moving ? Mathf.Sin(_left.t * Mathf.PI) : 0f) + (_right.Moving ? Mathf.Sin(_right.t * Mathf.PI) : 0f);
+            _bob = Mathf.Lerp(_bob, bob, Mathf.Clamp01(12f * Time.deltaTime));
+            _body.position += Vector3.down * 0.025f * _bob * Mathf.Clamp01(_velocity.magnitude);
+
+            float drop = Mathf.Max(HipDrop(_upperLegL, _lowerLegL, _ankleL, _left), HipDrop(_upperLegR, _lowerLegR, _ankleR, _right));
+            _body.position += Vector3.down * Mathf.Min(drop, 0.12f);
+
+            Leg(_upperLegL, _lowerLegL, _ankleL, _footL, _footRestL, _left, fwd);
+            Leg(_upperLegR, _lowerLegR, _ankleR, _footR, _footRestR, _right, fwd);
 
             float k = Mathf.Clamp01(14f * Time.deltaTime);
             _gripL = Mathf.Lerp(_gripL, _gripActL.ReadValue<float>(), k);
@@ -159,11 +193,112 @@ namespace NewHeights
             _ready = true;
         }
 
-        void Leg(Transform upper, Transform lower, Transform ankle, Transform foot, Quaternion footRest, Vector3 plant, Vector3 fwd, Quaternion rot)
+        void Plant(FootState f, Vector3 at, float yaw, bool sound)
         {
-            var ankleTarget = plant + Vector3.up * _footHeight * Scale;
-            Solve(upper, lower, ankle, ankleTarget, upper.position + fwd + Vector3.down * 0.3f);
-            foot.SetPositionAndRotation(ankleTarget, rot * footRest);
+            f.planted = f.from = f.to = at;
+            f.yaw = f.fromYaw = f.toYaw = yaw;
+            f.t = 1f;
+            if (sound && footsteps) footsteps.PlayAt(at, 1.1f);
+        }
+
+        void UpdateFeet(Vector3 homeL, Vector3 homeR, float headY)
+        {
+            Advance(_left);
+            Advance(_right);
+
+            float speed = new Vector3(_velocity.x, 0, _velocity.z).magnitude;
+            float duration = Mathf.Lerp(0.36f, 0.3f, Mathf.Clamp01(speed / 1.6f));
+            var flatVel = new Vector3(_velocity.x, 0, _velocity.z);
+            var lead = flatVel * duration + (speed > 0.01f ? flatVel / speed * Mathf.Min(0.2f, speed * 0.18f) : Vector3.zero);
+
+            float errL = Error(_left, homeL, speed);
+            float errR = Error(_right, homeR, speed);
+            bool busyL = _left.Moving && (_left.t < 0.85f || errR < stepThreshold * 2f);
+            bool busyR = _right.Moving && (_right.t < 0.85f || errL < stepThreshold * 2f);
+
+            bool walking = speed > 0.25f;
+            if (walking)
+            {
+                if (_lastWasLeft && !_left.Moving && errR <= 0f) errR = 0.01f;
+                if (!_lastWasLeft && !_right.Moving && errL <= 0f) errL = 0.01f;
+                if (_lastWasLeft && errL < stepThreshold * 2.5f) errL = 0f;
+                if (!_lastWasLeft && errR < stepThreshold * 2.5f) errR = 0f;
+            }
+            bool wantL = !_left.Moving && !busyR && errL > 0f;
+            bool wantR = !_right.Moving && !busyL && errR > 0f;
+            if (wantL && wantR)
+            {
+                if (_lastWasLeft) wantL = false;
+                else wantR = false;
+            }
+            if (wantL)
+            {
+                Begin(_left, homeL + lead, duration, headY);
+                _lastWasLeft = true;
+            }
+            else if (wantR)
+            {
+                Begin(_right, homeR + lead, duration, headY);
+                _lastWasLeft = false;
+            }
+        }
+
+        float Error(FootState f, Vector3 home, float speed)
+        {
+            var d = home - f.planted;
+            d.y = 0;
+            float dist = d.magnitude;
+            float turn = Mathf.Abs(Mathf.DeltaAngle(f.yaw, _yaw));
+            f.idle = f.Moving ? 0f : f.idle + Time.deltaTime;
+            bool settle = speed < 0.15f && f.idle > 0.35f && (dist > 0.05f || turn > 8f);
+            bool needs = settle || dist > stepThreshold || turn > turnThreshold || Mathf.Abs(home.y - f.planted.y) > 0.12f;
+            return needs ? dist + turn * 0.005f : 0f;
+        }
+
+        void Begin(FootState f, Vector3 target, float duration, float headY)
+        {
+            target.y = FindFloor(new Vector3(target.x, headY, target.z));
+            f.from = f.planted;
+            f.to = target;
+            f.fromYaw = f.yaw;
+            f.toYaw = _yaw;
+            f.t = 0f;
+            f.duration = duration;
+        }
+
+        void Advance(FootState f)
+        {
+            if (!f.Moving) return;
+            f.t = Mathf.Min(1f, f.t + Time.deltaTime / f.duration);
+            float e = Mathf.SmoothStep(0f, 1f, f.t);
+            f.planted = Vector3.Lerp(f.from, f.to, e);
+            f.yaw = Mathf.LerpAngle(f.fromYaw, f.toYaw, e);
+            if (!f.Moving && footsteps) footsteps.PlayAt(f.to, 1f);
+        }
+
+        float HipDrop(Transform upper, Transform lower, Transform ankle, FootState f)
+        {
+            float length = (Vector3.Distance(upper.position, lower.position) + Vector3.Distance(lower.position, ankle.position)) * 0.985f;
+            var target = f.planted + Vector3.up * _footHeight * Scale;
+            var hip = upper.position;
+            float h = new Vector2(hip.x - target.x, hip.z - target.z).magnitude;
+            if (h >= length) return 0.12f;
+            float neededY = target.y + Mathf.Sqrt(length * length - h * h);
+            return Mathf.Max(0f, hip.y - neededY);
+        }
+
+        void Leg(Transform upper, Transform lower, Transform ankle, Transform foot, Quaternion footRest, FootState f, Vector3 fwd)
+        {
+            float lift = f.Moving ? Mathf.Sin(f.t * Mathf.PI) : 0f;
+            float stride = Vector3.Distance(new Vector3(f.from.x, 0, f.from.z), new Vector3(f.to.x, 0, f.to.z));
+            float height = stepHeight * Mathf.Clamp01(0.4f + stride * 2f);
+            var footPos = f.planted + Vector3.up * lift * height;
+            var footRot = Quaternion.Euler(0, f.yaw, 0);
+            float pitch = f.Moving ? Mathf.Sin(f.t * Mathf.PI * 2f) * -14f * Mathf.Clamp01(stride * 3f) : 0f;
+            var footRight = footRot * Vector3.right;
+            var ankleTarget = footPos + Vector3.up * _footHeight * Scale;
+            Solve(upper, lower, ankle, ankleTarget, upper.position + (footRot * Vector3.forward) + Vector3.down * 0.3f);
+            foot.SetPositionAndRotation(ankle.position, Quaternion.AngleAxis(pitch, footRight) * footRot * footRest);
         }
 
         void Arm(Transform upper, Transform lower, Transform palm, Transform controller, float side, Vector3 fwd, Vector3 right)
@@ -215,20 +350,6 @@ namespace NewHeights
             var elbow = a.position + dir * x + perp * h;
             a.rotation = Quaternion.FromToRotation(b.position - a.position, elbow - a.position) * a.rotation;
             b.rotation = Quaternion.FromToRotation(c.position - b.position, target - b.position) * b.rotation;
-        }
-
-        void Step(ref Vector3 foot, Vector3 target)
-        {
-            var flat = target - foot;
-            flat.y = 0;
-            if (flat.magnitude > 1.2f)
-            {
-                foot = target;
-                return;
-            }
-            if (flat.magnitude > 0.22f || Mathf.Abs(target.y - foot.y) > 0.15f)
-                foot = Vector3.MoveTowards(foot, target, (2.5f + flat.magnitude * 6f) * Time.deltaTime);
-            foot.y = Mathf.Lerp(foot.y, target.y, 12f * Time.deltaTime);
         }
 
         float FindFloor(Vector3 from)

@@ -94,7 +94,7 @@ namespace NewHeights
             UIFactory.Clear(_panel);
 
             UIFactory.Label(_panel, GameSession.PendingRatingCompleted ? "Level complete!" : "Welcome back", 70, FontStyles.Bold);
-            UIFactory.Label(_panel, $"How uncomfortable did you feel during {def.Title}?", 40);
+            UIFactory.Label(_panel, $"How much discomfort did you feel during {def.Title}?", 40);
             UIFactory.Label(_panel, "0 = no discomfort     10 = extreme discomfort", 30).color = new Color(0.8f, 0.85f, 0.9f);
 
             for (int start = 0; start <= 10; start += 6)
