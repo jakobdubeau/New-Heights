@@ -13,7 +13,7 @@ namespace NewHeights
 
         public void Ring()
         {
-            ProceduralAudio.PlayAt(ProceduralAudio.Bell, transform.position, 0.6f);
+            UISounds.Bell(transform.position);
             if (swingPivot) { StopAllCoroutines(); StartCoroutine(Swing()); }
         }
 

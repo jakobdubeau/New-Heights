@@ -26,7 +26,7 @@ namespace NewHeights
                 _rb.angularVelocity = Vector3.zero;
             }
             transform.SetPositionAndRotation(_pos, _rot);
-            ProceduralAudio.PlayAt(ProceduralAudio.Pop, _pos, 0.3f);
+            UISounds.Reset(_pos);
         }
     }
 }

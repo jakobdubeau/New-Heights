@@ -115,7 +115,7 @@ namespace NewHeights
             IsComplete = true;
             GameSession.Completed[levelIndex] = true;
             var cam = Camera.main;
-            ProceduralAudio.PlayAt(ProceduralAudio.Chime, cam ? cam.transform.position : transform.position, 0.6f);
+            UISounds.Complete();
             _footer.text = $"<color={UIFactory.AccentHex}>Level complete</color>   Menu / Esc  return to hub";
             ShowCompletePanel(cam);
         }

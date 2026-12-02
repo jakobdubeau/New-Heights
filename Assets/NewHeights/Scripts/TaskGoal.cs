@@ -67,8 +67,7 @@ namespace NewHeights
             IsDone = true;
             GazeTime = gazeSeconds;
             if (_marker) _marker.gameObject.SetActive(false);
-            ProceduralAudio.PlayAt(kind == GoalKind.Collected ? ProceduralAudio.Pop : ProceduralAudio.Chime,
-                kind == GoalKind.Gaze && Camera.main ? Camera.main.transform.position : transform.position, 0.5f);
+            if (kind != GoalKind.Pressed) UISounds.Goal(kind == GoalKind.Gaze && Camera.main ? Camera.main.transform.position : transform.position);
             Completed?.Invoke(this);
             if (kind == GoalKind.Collected) StartCoroutine(Vanish());
         }
