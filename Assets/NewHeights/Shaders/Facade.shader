@@ -81,6 +81,7 @@ Shader "NewHeights/Facade"
             half4 frag(Varyings i) : SV_Target
             {
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
+                float fogFactor = ComputeFogFactorZ0ToFar(-TransformWorldToView(i.positionWS).z);
                 float3 n = normalize(i.normalWS);
                 float u = abs(n.x) > abs(n.z) ? i.positionWS.z : i.positionWS.x;
                 float2 wallUV = abs(n.y) > 0.5 ? i.positionWS.xz : float2(u, i.positionWS.y);
@@ -138,7 +139,7 @@ Shader "NewHeights/Facade"
                 input.normalWS = n;
                 input.viewDirectionWS = SafeNormalize(GetWorldSpaceViewDir(i.positionWS));
                 input.shadowCoord = TransformWorldToShadowCoord(i.positionWS);
-                input.fogCoord = i.fogFactor;
+                input.fogCoord = fogFactor;
                 input.bakedGI = SampleSH(n);
                 input.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(i.positionCS);
                 input.shadowMask = half4(1, 1, 1, 1);
@@ -158,7 +159,7 @@ Shader "NewHeights/Facade"
                     half fresnel = pow(1 - saturate(dot(n, v)), 4);
                     color.rgb += GlossyEnvironmentReflection(reflect(-v, n), 0.04h, 1) * (0.12 + 0.75 * fresnel);
                 }
-                return half4(MixFog(color.rgb, i.fogFactor), 1);
+                return half4(MixFog(color.rgb, fogFactor), 1);
             }
             ENDHLSL
         }

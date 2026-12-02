@@ -87,6 +87,7 @@ Shader "NewHeights/Surface"
             {
                 UNITY_SETUP_INSTANCE_ID(i);
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
+                float fogFactor = ComputeFogFactorZ0ToFar(-TransformWorldToView(i.positionWS).z);
 
                 float3 n = normalize(i.normalOS);
                 float3 blend = pow(abs(n), 4);
@@ -126,7 +127,7 @@ Shader "NewHeights/Surface"
                 input.normalWS = nWS;
                 input.viewDirectionWS = SafeNormalize(GetWorldSpaceViewDir(i.positionWS));
                 input.shadowCoord = TransformWorldToShadowCoord(i.positionWS);
-                input.fogCoord = i.fogFactor;
+                input.fogCoord = fogFactor;
                 input.bakedGI = SampleSH(nWS);
                 input.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(i.positionCS);
                 input.shadowMask = half4(1, 1, 1, 1);
@@ -141,7 +142,7 @@ Shader "NewHeights/Surface"
                 surf.normalTS = half3(0, 0, 1);
 
                 half4 color = UniversalFragmentPBR(input, surf);
-                color.rgb = MixFog(color.rgb, i.fogFactor);
+                color.rgb = MixFog(color.rgb, fogFactor);
                 return half4(color.rgb, 1);
             }
             ENDHLSL
