@@ -23,6 +23,10 @@ namespace NewHeights
             {
                 if (!(e.interactorObject is UnityEngine.XR.Interaction.Toolkit.Interactors.XRSocketInteractor)) UISounds.Grab(transform.position);
             });
+            _interactable.selectExited.AddListener(e =>
+            {
+                if (!(e.interactorObject is UnityEngine.XR.Interaction.Toolkit.Interactors.XRSocketInteractor) && !e.isCanceled) UISounds.Release(transform.position);
+            });
             foreach (var r in GetComponentsInChildren<Renderer>())
             {
                 var mats = r.sharedMaterials;
