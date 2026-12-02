@@ -12,8 +12,8 @@ namespace NewHeights
         public LayerMask groundMask = ~0;
         public float defaultEyeHeight = 1.62f;
         public Vector3 eyeOffsetUnits = new Vector3(0f, 0.42f, 0.62f);
-        public float stepThreshold = 0.26f;
-        public float turnThreshold = 32f;
+        const float StepThreshold = 0.34f;
+        const float TurnThreshold = 40f;
         public float stepHeight = 0.09f;
         public Footsteps footsteps;
 
@@ -21,6 +21,7 @@ namespace NewHeights
         {
             public Vector3 planted, from, to;
             public float yaw, fromYaw, toYaw, t = 1f, duration = 0.28f, idle;
+            public bool audible;
             public bool Moving => t < 1f;
         }
 
@@ -37,6 +38,7 @@ namespace NewHeights
         float _footHeight, _hipHalfWidth;
         readonly FootState _left = new FootState(), _right = new FootState();
         Vector3 _lastHead, _velocity;
+        float _rawSpeed;
         bool _lastWasLeft;
         float _bob;
         float _yaw, _calibration;
@@ -156,8 +158,9 @@ namespace NewHeights
             var moved = flatHead - _lastHead;
             _lastHead = flatHead;
             bool teleported = moved.magnitude > 0.8f;
+            _rawSpeed = !teleported && Time.deltaTime > 0f ? moved.magnitude / Time.deltaTime : 0f;
             if (!teleported && Time.deltaTime > 0f)
-                _velocity = Vector3.Lerp(_velocity, moved / Time.deltaTime, Mathf.Clamp01(10f * Time.deltaTime));
+                _velocity = Vector3.Lerp(_velocity, moved / Time.deltaTime, Mathf.Clamp01((_rawSpeed < 0.05f ? 30f : 10f) * Time.deltaTime));
             if (teleported) _velocity = Vector3.zero;
 
             var pelvis = _body.position;
@@ -213,16 +216,16 @@ namespace NewHeights
 
             float errL = Error(_left, homeL, speed);
             float errR = Error(_right, homeR, speed);
-            bool busyL = _left.Moving && (_left.t < 0.85f || errR < stepThreshold * 2f);
-            bool busyR = _right.Moving && (_right.t < 0.85f || errL < stepThreshold * 2f);
+            bool busyL = _left.Moving && (_left.t < 0.85f || errR < StepThreshold * 2f);
+            bool busyR = _right.Moving && (_right.t < 0.85f || errL < StepThreshold * 2f);
 
-            bool walking = speed > 0.25f;
+            bool walking = speed > 0.25f && _rawSpeed > 0.1f;
             if (walking)
             {
                 if (_lastWasLeft && !_left.Moving && errR <= 0f) errR = 0.01f;
                 if (!_lastWasLeft && !_right.Moving && errL <= 0f) errL = 0.01f;
-                if (_lastWasLeft && errL < stepThreshold * 2.5f) errL = 0f;
-                if (!_lastWasLeft && errR < stepThreshold * 2.5f) errR = 0f;
+                if (_lastWasLeft && errL < StepThreshold * 2.5f) errL = 0f;
+                if (!_lastWasLeft && errR < StepThreshold * 2.5f) errR = 0f;
             }
             bool wantL = !_left.Moving && !busyR && errL > 0f;
             bool wantR = !_right.Moving && !busyL && errR > 0f;
@@ -250,8 +253,8 @@ namespace NewHeights
             float dist = d.magnitude;
             float turn = Mathf.Abs(Mathf.DeltaAngle(f.yaw, _yaw));
             f.idle = f.Moving ? 0f : f.idle + Time.deltaTime;
-            bool settle = speed < 0.15f && f.idle > 0.35f && (dist > 0.05f || turn > 8f);
-            bool needs = settle || dist > stepThreshold || turn > turnThreshold || Mathf.Abs(home.y - f.planted.y) > 0.12f;
+            bool settle = speed < 0.15f && f.idle > 0.5f && (dist > 0.1f || turn > 12f);
+            bool needs = settle || dist > StepThreshold || turn > TurnThreshold || Mathf.Abs(home.y - f.planted.y) > 0.12f;
             return needs ? dist + turn * 0.005f : 0f;
         }
 
@@ -264,6 +267,9 @@ namespace NewHeights
             f.toYaw = _yaw;
             f.t = 0f;
             f.duration = duration;
+            var stride = target - f.from;
+            stride.y = 0;
+            f.audible = _rawSpeed > 0.2f && stride.magnitude > 0.18f;
         }
 
         void Advance(FootState f)
@@ -273,7 +279,7 @@ namespace NewHeights
             float e = Mathf.SmoothStep(0f, 1f, f.t);
             f.planted = Vector3.Lerp(f.from, f.to, e);
             f.yaw = Mathf.LerpAngle(f.fromYaw, f.toYaw, e);
-            if (!f.Moving && footsteps) footsteps.PlayAt(f.to, 1f);
+            if (!f.Moving && f.audible && footsteps) footsteps.PlayAt(f.to, 1f);
         }
 
         float HipDrop(Transform upper, Transform lower, Transform ankle, FootState f)
