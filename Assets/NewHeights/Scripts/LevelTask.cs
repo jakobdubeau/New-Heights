@@ -38,17 +38,18 @@ namespace NewHeights
         {
             var cam = Camera.main;
             var def = GameSession.Levels[levelIndex];
-            var hud = UIFactory.Panel("Level HUD", null, Vector3.zero, Quaternion.identity, new Vector2(620, 300), false);
-            hud.GetComponent<Image>().color = new Color(0.05f, 0.07f, 0.1f, 0.72f);
+            var hud = UIFactory.Panel("Level HUD", null, Vector3.zero, Quaternion.identity, new Vector2(720, 300), false);
+            hud.GetComponent<Image>().color = new Color(0.06f, 0.08f, 0.11f, 0.78f);
             var layout = hud.GetComponent<VerticalLayoutGroup>();
-            layout.padding = new RectOffset(28, 28, 20, 22);
-            layout.spacing = 8;
+            layout.padding = new RectOffset(32, 32, 22, 24);
+            layout.spacing = 10;
 
             float h = def.HeightFor(GameSession.Exposure);
-            UIFactory.Label(hud, $"{def.Title}  <size=24><color=#9FB8D8>{h:0} m</color></size>", 36, FontStyles.Bold, TextAlignmentOptions.Left);
-            _checklist = UIFactory.Label(hud, "", 27, FontStyles.Normal, TextAlignmentOptions.Left);
-            _footer = UIFactory.Label(hud, "Menu / Esc: leave level", 22, FontStyles.Italic, TextAlignmentOptions.Left);
-            _footer.color = new Color(0.7f, 0.75f, 0.8f);
+            UIFactory.Label(hud, $"{def.Title}  <size=24><color={UIFactory.MutedHex}>{h:0} m</color></size>", 34, FontStyles.Bold, TextAlignmentOptions.Left);
+            UIFactory.Divider(hud);
+            _checklist = UIFactory.Label(hud, "", 26, FontStyles.Normal, TextAlignmentOptions.Left);
+            _checklist.lineSpacing = 14;
+            _footer = UIFactory.Muted(hud, "Menu / Esc  leave level", 21, TextAlignmentOptions.Left);
 
             if (cam)
             {
@@ -96,10 +97,12 @@ namespace NewHeights
                 bool all = done == goals.Length;
                 string detail = "";
                 if (!all && goals[0].kind == GoalKind.Gaze)
-                    detail = $"  <color=#9FB8D8>{goals[0].GazeTime:0.0}/{goals[0].gazeSeconds:0}s</color>";
+                    detail = $"  <color={UIFactory.AccentHex}>{goals[0].GazeTime:0.0} / {goals[0].gazeSeconds:0} s</color>";
                 else if (!all && goals.Length > 1)
-                    detail = $"  <color=#9FB8D8>{done}/{goals.Length}</color>";
-                sb.AppendLine(all ? $"<color=#7FE39A>+ <s>{group.Key}</s></color>" : $"- {group.Key}{detail}");
+                    detail = $"  <color={UIFactory.AccentHex}>{done} / {goals.Length}</color>";
+                sb.AppendLine(all
+                    ? $"<color={UIFactory.AccentHex}>•</color>  <color={UIFactory.MutedHex}><s>{group.Key}</s></color>"
+                    : $"<color={UIFactory.MutedHex}>•</color>  {group.Key}{detail}");
             }
             _checklist.text = sb.ToString().TrimEnd();
         }
@@ -113,7 +116,7 @@ namespace NewHeights
             GameSession.Completed[levelIndex] = true;
             var cam = Camera.main;
             ProceduralAudio.PlayAt(ProceduralAudio.Chime, cam ? cam.transform.position : transform.position, 0.6f);
-            _footer.text = "<color=#7FE39A>Level complete!</color>  Menu / Esc: return to hub";
+            _footer.text = $"<color={UIFactory.AccentHex}>Level complete</color>   Menu / Esc  return to hub";
             ShowCompletePanel(cam);
         }
 
@@ -124,11 +127,11 @@ namespace NewHeights
             fwd.y = 0;
             fwd = fwd.sqrMagnitude < 0.01f ? Vector3.forward : fwd.normalized;
             var pos = cam.transform.position + fwd * 1.3f + Vector3.down * 0.15f;
-            var panel = UIFactory.Panel("Complete Panel", null, pos, Quaternion.LookRotation(fwd), new Vector2(760, 300));
-            UIFactory.Label(panel, "Level complete!", 60, FontStyles.Bold).color = new Color(0.6f, 1f, 0.7f);
-            UIFactory.Label(panel, "Stay as long as you like.", 30);
-            var row = UIFactory.Row(panel, 90);
-            UIFactory.Button(row, "Return to hub", ReturnToHub, 38, UIFactory.SelectedColor);
+            var panel = UIFactory.Panel("Complete Panel", null, pos, Quaternion.LookRotation(fwd), new Vector2(720, 300));
+            UIFactory.Title(panel, "Level complete", 56).color = UIFactory.AccentColor;
+            UIFactory.Muted(panel, "Take a moment to look around. Return whenever you are ready.", 26);
+            var row = UIFactory.Row(panel, 84);
+            UIFactory.Button(row, "Return to hub", ReturnToHub, 34, UIFactory.SelectedColor);
         }
 
         public void ReturnToHub() => SceneFlow.ReturnToHub(levelIndex, IsComplete);
