@@ -87,6 +87,9 @@ Shader "NewHeights/Facade"
                 half3 albedo = _BaseColor.rgb * SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, wallUV / 3).rgb;
                 half smooth = 0.15;
                 half metal = 0;
+                half glass = 0;
+
+                if (n.y > 0.5) albedo *= 0.72;
 
                 if (abs(n.y) < 0.5)
                 {
@@ -95,14 +98,37 @@ Shader "NewHeights/Facade"
                     float2 m = (1 - _WindowFill.xy) * 0.5;
                     if (f.x > m.x && f.x < 1 - m.x && f.y > m.y && f.y < 1 - m.y)
                     {
-                        float h = Hash(floor(cell));
-                        albedo = lerp(_GlassColor.rgb, _LitColor.rgb, step(0.8, h) * 0.6 + h * 0.25);
-                        smooth = 0.93;
-                        metal = 0.2;
+                        float2 w = (f - m) / (1 - 2 * m);
+                        float2 frame = float2(0.05, 0.05 * _BaySize / _FloorHeight * 1.4);
+                        bool mullion = _BaySize > 2.0 && abs(w.x - 0.5) < 0.018;
+                        if (w.x < frame.x || w.x > 1 - frame.x || w.y < frame.y || w.y > 1 - frame.y || mullion)
+                        {
+                            albedo = half3(0.72, 0.73, 0.74);
+                            smooth = 0.45;
+                            metal = 0.5;
+                        }
+                        else
+                        {
+                            float h = Hash(floor(cell));
+                            float h2 = Hash(floor(cell) + 17.3);
+                            float blind = step(0.55, h2) * lerp(0.2, 0.75, Hash(floor(cell) + 3.1));
+                            if (w.y > 1 - blind)
+                            {
+                                albedo = lerp(half3(0.78, 0.75, 0.68), half3(0.62, 0.66, 0.7), step(0.8, h));
+                                smooth = 0.2;
+                            }
+                            else
+                            {
+                                half3 interior = lerp(_GlassColor.rgb * 0.55, _GlassColor.rgb, saturate(w.y * 1.4));
+                                albedo = lerp(interior, _LitColor.rgb * 0.8, step(0.9, h) * 0.5);
+                                smooth = 0.96;
+                                glass = 1;
+                            }
+                        }
                     }
                     else if (f.y < m.y * 0.6)
                     {
-                        albedo *= 0.82;
+                        albedo *= 0.85;
                     }
                 }
 
@@ -126,6 +152,12 @@ Shader "NewHeights/Facade"
                 surf.normalTS = half3(0, 0, 1);
 
                 half4 color = UniversalFragmentPBR(input, surf);
+                if (glass > 0)
+                {
+                    half3 v = input.viewDirectionWS;
+                    half fresnel = pow(1 - saturate(dot(n, v)), 4);
+                    color.rgb += GlossyEnvironmentReflection(reflect(-v, n), 0.04h, 1) * (0.12 + 0.75 * fresnel);
+                }
                 return half4(MixFog(color.rgb, i.fogFactor), 1);
             }
             ENDHLSL
