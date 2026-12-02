@@ -21,8 +21,13 @@ namespace NewHeights
         public float GazeTime { get; private set; }
         public event Action<TaskGoal> Completed;
 
+        Transform _marker;
+        Vector3 _markerScale;
+
         void Start()
         {
+            _marker = transform.Find("Marker");
+            if (_marker) _markerScale = _marker.localScale;
             switch (kind)
             {
                 case GoalKind.SocketFilled:
@@ -39,6 +44,11 @@ namespace NewHeights
 
         void Update()
         {
+            if (_marker && !IsDone)
+            {
+                float pulse = 1f + 0.12f * Mathf.Sin(Time.time * 3.5f);
+                _marker.localScale = new Vector3(_markerScale.x * pulse, _markerScale.y, _markerScale.z * pulse);
+            }
             if (kind != GoalKind.Gaze || IsDone || !gazeTarget) return;
             var cam = Camera.main;
             if (!cam) return;
@@ -56,6 +66,7 @@ namespace NewHeights
             if (IsDone) return;
             IsDone = true;
             GazeTime = gazeSeconds;
+            if (_marker) _marker.gameObject.SetActive(false);
             ProceduralAudio.PlayAt(kind == GoalKind.Collected ? ProceduralAudio.Pop : ProceduralAudio.Chime,
                 kind == GoalKind.Gaze && Camera.main ? Camera.main.transform.position : transform.position, 0.5f);
             Completed?.Invoke(this);

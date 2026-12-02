@@ -20,7 +20,24 @@ namespace NewHeights
 
             if (GameSession.PendingRatingLevel >= 0) ShowRating();
             else ShowMenu();
+            BuildControls(a);
 
+        }
+
+        void BuildControls(Transform menuAnchor)
+        {
+            var pos = menuAnchor.position + menuAnchor.right * 1.05f + Vector3.down * 0.1f;
+            var rot = menuAnchor.rotation * Quaternion.Euler(0, 32f, 0);
+            var panel = UIFactory.Panel("Controls Panel", null, pos, rot, new Vector2(620, 600));
+            UIFactory.Label(panel, "Controls", 52, FontStyles.Bold);
+            UIFactory.Label(panel,
+                "<b>Left stick</b>  walk\n" +
+                "<b>Right stick</b>  snap turn, push forward to aim a teleport\n" +
+                "<b>Grip</b>  grab and hold objects (release to drop)\n" +
+                "<b>Trigger</b>  press buttons and menu options\n" +
+                "<b>Menu button</b>  leave a level at any time\n\n" +
+                "Follow the checklist in the top-left of your view.",
+                28, FontStyles.Normal, TextAlignmentOptions.Left);
         }
 
         void ShowMenu(string message = null)
