@@ -9,10 +9,12 @@ namespace NewHeights
     {
         public GameObject simulatorPrefab;
         public float walkSpeed = 1.4f;
-        public Vector3 leftHandOffset = new Vector3(-0.07f, -0.1f, 0.05f);
-        public Vector3 rightHandOffset = new Vector3(0.07f, -0.1f, 0.05f);
+        public Vector3 leftHandOffset = new Vector3(-0.07f, -0.15f, 0.12f);
+        public Vector3 rightHandOffset = new Vector3(0.07f, -0.15f, 0.12f);
 
         static GameObject _simulator;
+
+        public static bool Active => _simulator;
 
         void Awake()
         {
@@ -52,6 +54,7 @@ namespace NewHeights
             var holder = new GameObject(name + " Simulator Offset").transform;
             holder.SetParent(offsetRoot, false);
             holder.localPosition = offset;
+            holder.gameObject.AddComponent<SimulatorHandFollow>().offset = offset;
             controller.SetParent(holder, false);
         }
     }

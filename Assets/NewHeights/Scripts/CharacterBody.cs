@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.Rendering;
 
 namespace NewHeights
@@ -14,6 +15,9 @@ namespace NewHeights
 
         Transform _root, _body, _head;
         Transform _upperArmL, _lowerArmL, _palmL, _upperArmR, _lowerArmR, _palmR;
+        Transform _knuckleL, _fingersL, _thumb1L, _thumb2L, _knuckleR, _fingersR, _thumb1R, _thumb2R;
+        float _handLength, _gripL, _gripR, _triggerL, _triggerR;
+        InputAction _gripActL, _gripActR, _trigActL, _trigActR;
         Transform _upperLegL, _lowerLegL, _ankleL, _footL, _upperLegR, _lowerLegR, _ankleR, _footR;
         readonly List<(Transform t, Vector3 pos, Quaternion rot, Vector3 scale)> _rest = new List<(Transform, Vector3, Quaternion, Vector3)>();
 
@@ -41,6 +45,12 @@ namespace NewHeights
             _head = Find("Head");
             _upperArmL = Find("UpperArm.L"); _lowerArmL = Find("LowerArm.L"); _palmL = Find("Palm.L");
             _upperArmR = Find("UpperArm.R"); _lowerArmR = Find("LowerArm.R"); _palmR = Find("Palm.R");
+            _knuckleL = Find("MiddleHand.L"); _fingersL = Find("Fingers.L"); _thumb1L = Find("Thumb1.L"); _thumb2L = Find("Thumb2.L");
+            _knuckleR = Find("MiddleHand.R"); _fingersR = Find("Fingers.R"); _thumb1R = Find("Thumb1.R"); _thumb2R = Find("Thumb2.R");
+            _gripActL = Bind("<XRController>{LeftHand}/grip");
+            _gripActR = Bind("<XRController>{RightHand}/grip");
+            _trigActL = Bind("<XRController>{LeftHand}/trigger");
+            _trigActR = Bind("<XRController>{RightHand}/trigger");
             _upperLegL = Find("UpperLeg.L"); _lowerLegL = Find("LowerLeg.L"); _ankleL = Find("LowerLeg.L_end"); _footL = Find("Foot.L");
             _upperLegR = Find("UpperLeg.R"); _lowerLegR = Find("LowerLeg.R"); _ankleR = Find("LowerLeg.R_end"); _footR = Find("Foot.R");
             if (!_body || !_head || !_palmL || !_palmR || !_footL || !_footR) { Destroy(_root.gameObject); return; }
@@ -56,7 +66,16 @@ namespace NewHeights
             _footRestR = _footR.rotation;
             _footHeight = _footL.position.y;
             _hipHalfWidth = Mathf.Abs(_root.InverseTransformPoint(_upperLegL.position).x);
+            var fingerEnd = Find("Fingers.L_end");
+            _handLength = fingerEnd ? Vector3.Distance(_palmL.position, fingerEnd.position) : 0.5f;
             SetScale(defaultEyeHeight);
+        }
+
+        static InputAction Bind(string path)
+        {
+            var a = new InputAction(type: InputActionType.Value, binding: path);
+            a.Enable();
+            return a;
         }
 
         Transform Find(string name)
@@ -128,8 +147,15 @@ namespace NewHeights
             Leg(_upperLegL, _lowerLegL, _ankleL, _footL, _footRestL, _plantL, fwd, rot);
             Leg(_upperLegR, _lowerLegR, _ankleR, _footR, _footRestR, _plantR, fwd, rot);
 
+            float k = Mathf.Clamp01(14f * Time.deltaTime);
+            _gripL = Mathf.Lerp(_gripL, _gripActL.ReadValue<float>(), k);
+            _gripR = Mathf.Lerp(_gripR, _gripActR.ReadValue<float>(), k);
+            _triggerL = Mathf.Lerp(_triggerL, _trigActL.ReadValue<float>(), k);
+            _triggerR = Mathf.Lerp(_triggerR, _trigActR.ReadValue<float>(), k);
             Arm(_upperArmL, _lowerArmL, _palmL, leftController, -1f, fwd, right);
             Arm(_upperArmR, _lowerArmR, _palmR, rightController, 1f, fwd, right);
+            Fingers(_knuckleL, _fingersL, _thumb1L, _thumb2L, _gripL, _triggerL);
+            Fingers(_knuckleR, _fingersR, _thumb1R, _thumb2R, _gripR, _triggerR);
             _ready = true;
         }
 
@@ -142,20 +168,36 @@ namespace NewHeights
 
         void Arm(Transform upper, Transform lower, Transform palm, Transform controller, float side, Vector3 fwd, Vector3 right)
         {
-            if (!controller) return;
-            var hand = controller.GetComponent<VirtualHand>();
-            var target = hand && hand.Wrist ? hand.Wrist.position - hand.Wrist.forward * 0.02f : controller.position;
+            if (!controller || !controller.gameObject.activeInHierarchy) return;
+            var basis = SimulatorSpawner.Active ? Quaternion.LookRotation(fwd, Vector3.up) : controller.rotation;
+            var cFwd = basis * Vector3.forward;
+            var cRight = basis * Vector3.right;
+            var fingersDir = Quaternion.AngleAxis(30f, cRight) * cFwd;
+            var backDir = Vector3.ProjectOnPlane(cRight * side, fingersDir).normalized;
+            var palmRot = Quaternion.LookRotation(backDir, fingersDir);
+            float hand = _handLength * Scale;
+            var wrist = controller.position - fingersDir * hand * 0.35f + backDir * 0.015f;
+
             var hint = upper.position + Vector3.down * 0.35f + right * side * 0.25f - fwd * 0.3f;
             float reach = Vector3.Distance(upper.position, lower.position) + Vector3.Distance(lower.position, palm.position);
-            float need = Vector3.Distance(upper.position, target);
+            float need = Vector3.Distance(upper.position, wrist);
             if (need > reach * 0.98f)
             {
                 var sc = upper.localScale;
                 sc.y *= Mathf.Min(need / (reach * 0.98f), 1.8f);
                 upper.localScale = sc;
             }
-            Solve(upper, lower, palm, target, hint);
-            palm.localScale = Vector3.one * 0.0001f;
+            Solve(upper, lower, palm, wrist, hint);
+            palm.rotation = palmRot;
+        }
+
+        static void Fingers(Transform knuckle, Transform fingers, Transform thumb1, Transform thumb2, float grip, float trigger)
+        {
+            float curl = Mathf.Lerp(0.35f, 1f, Mathf.Max(grip, trigger * 0.6f));
+            if (knuckle) knuckle.localRotation *= Quaternion.Euler(-45f * curl, 0, 0);
+            if (fingers) fingers.localRotation *= Quaternion.Euler(-70f * curl, 0, 0);
+            float t = Mathf.Lerp(0.2f, 0.8f, Mathf.Max(grip, trigger));
+            if (thumb2) thumb2.localRotation *= Quaternion.Euler(-30f * t, 0, 0);
         }
 
         static void Solve(Transform a, Transform b, Transform c, Vector3 target, Vector3 hint)
@@ -203,6 +245,10 @@ namespace NewHeights
         void OnDestroy()
         {
             if (_root) Destroy(_root.gameObject);
+            _gripActL?.Dispose();
+            _gripActR?.Dispose();
+            _trigActL?.Dispose();
+            _trigActR?.Dispose();
         }
     }
 }
