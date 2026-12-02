@@ -39,7 +39,7 @@ Material:
     m_Floats:
     - _BumpScale: 1
     - _Metallic: 0
-    - _Smoothness: 1
+    - _Smoothness: 0.8
     - _Tiling: 1
     m_Colors:
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
