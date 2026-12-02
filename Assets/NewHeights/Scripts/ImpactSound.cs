@@ -20,7 +20,7 @@ namespace NewHeights
             var point = c.contactCount > 0 ? c.GetContact(0).point : transform.position;
             float loud = Mathf.Clamp01(v / 4f) * volume;
             var clip = clips != null && clips.Length > 0 ? clips[Random.Range(0, clips.Length)] : ProceduralAudio.Knock;
-            ProceduralAudio.PlayAt(clip, point, loud, pitch * Random.Range(0.92f, 1.08f));
+            ProceduralAudio.PlayAt(clip, point, loud * AudioGain.For(clip, 0.8f), pitch * Random.Range(0.92f, 1.08f));
         }
     }
 }

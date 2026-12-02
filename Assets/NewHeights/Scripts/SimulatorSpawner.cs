@@ -9,8 +9,8 @@ namespace NewHeights
     {
         public GameObject simulatorPrefab;
         public float walkSpeed = 1.4f;
-        public Vector3 leftHandOffset = new Vector3(-0.07f, -0.17f, 0.06f);
-        public Vector3 rightHandOffset = new Vector3(0.07f, -0.17f, 0.06f);
+        public Vector3 leftHandOffset = new Vector3(-0.07f, -0.15f, 0.12f);
+        public Vector3 rightHandOffset = new Vector3(0.07f, -0.15f, 0.12f);
 
         static GameObject _simulator;
 

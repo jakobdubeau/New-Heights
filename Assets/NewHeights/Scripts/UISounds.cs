@@ -44,7 +44,7 @@ namespace NewHeights
         {
             if (!_instance || _instance.grabs == null || _instance.grabs.Length == 0) return;
             var clip = _instance.grabs[Random.Range(0, _instance.grabs.Length)];
-            ProceduralAudio.PlayAt(clip, at, volume, pitch * Random.Range(0.94f, 1.06f));
+            ProceduralAudio.PlayAt(clip, at, volume * AudioGain.For(clip, 0.4f), pitch * Random.Range(0.94f, 1.06f));
         }
 
         static void Play(AudioClip clip, float volume)

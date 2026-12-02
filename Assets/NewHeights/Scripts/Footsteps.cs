@@ -27,9 +27,13 @@ namespace NewHeights
             };
             if (clips == null || clips.Length == 0) return;
             _last = Time.time;
-            ProceduralAudio.PlayAt(Pick(clips), hit.point, volume * loudness * Random.Range(0.8f, 1f), Random.Range(0.92f, 1.08f));
+            var clip = Pick(clips);
+            ProceduralAudio.PlayAt(clip, hit.point, volume * loudness * AudioGain.For(clip, 0.3f) * Random.Range(0.85f, 1f), Random.Range(0.93f, 1.07f));
             if (surface == Surface.Metal && metalRing != null && metalRing.Length > 0)
-                ProceduralAudio.PlayAt(metalRing[Random.Range(0, metalRing.Length)], hit.point, volume * loudness * 0.22f, Random.Range(0.55f, 0.65f));
+            {
+                var ring = metalRing[Random.Range(0, metalRing.Length)];
+                ProceduralAudio.PlayAt(ring, hit.point, volume * loudness * AudioGain.For(ring, 0.3f) * 0.2f, Random.Range(0.55f, 0.65f));
+            }
         }
 
         AudioClip Pick(AudioClip[] clips)

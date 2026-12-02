@@ -2,7 +2,6 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.Rendering;
-using UnityEngine.XR.Interaction.Toolkit.Interactors;
 
 namespace NewHeights
 {
@@ -25,20 +24,11 @@ namespace NewHeights
             public bool Moving => t < 1f;
         }
 
-        class ArmState
-        {
-            public float side;
-            public Transform shoulder, upper, lower, palm, knuckle, fingers, thumb1, thumb2, controller;
-            public XRBaseInteractor interactor;
-            public InputAction gripAction, triggerAction;
-            public float grip, trigger, holding, hover;
-            public Vector3 pole;
-        }
-
-        Transform _root, _body, _head, _abdomen;
-        float _lean;
-        ArmState _armL, _armR;
-        float _handLength;
+        Transform _root, _body, _head;
+        Transform _upperArmL, _lowerArmL, _palmL, _upperArmR, _lowerArmR, _palmR;
+        Transform _knuckleL, _fingersL, _thumb1L, _thumb2L, _knuckleR, _fingersR, _thumb1R, _thumb2R;
+        float _handLength, _gripL, _gripR, _triggerL, _triggerR;
+        InputAction _gripActL, _gripActR, _trigActL, _trigActR;
         Transform _upperLegL, _lowerLegL, _ankleL, _footL, _upperLegR, _lowerLegR, _ankleR, _footR;
         readonly List<(Transform t, Vector3 pos, Quaternion rot, Vector3 scale)> _rest = new List<(Transform, Vector3, Quaternion, Vector3)>();
 
@@ -66,13 +56,18 @@ namespace NewHeights
             foreach (var a in _root.GetComponentsInChildren<Animator>()) a.enabled = false;
 
             _body = Find("Body");
-            _abdomen = Find("Abdomen");
             _head = Find("Head");
-            _armL = MakeArm("L", -1f, leftController);
-            _armR = MakeArm("R", 1f, rightController);
+            _upperArmL = Find("UpperArm.L"); _lowerArmL = Find("LowerArm.L"); _palmL = Find("Palm.L");
+            _upperArmR = Find("UpperArm.R"); _lowerArmR = Find("LowerArm.R"); _palmR = Find("Palm.R");
+            _knuckleL = Find("MiddleHand.L"); _fingersL = Find("Fingers.L"); _thumb1L = Find("Thumb1.L"); _thumb2L = Find("Thumb2.L");
+            _knuckleR = Find("MiddleHand.R"); _fingersR = Find("Fingers.R"); _thumb1R = Find("Thumb1.R"); _thumb2R = Find("Thumb2.R");
+            _gripActL = Bind("<XRController>{LeftHand}/grip");
+            _gripActR = Bind("<XRController>{RightHand}/grip");
+            _trigActL = Bind("<XRController>{LeftHand}/trigger");
+            _trigActR = Bind("<XRController>{RightHand}/trigger");
             _upperLegL = Find("UpperLeg.L"); _lowerLegL = Find("LowerLeg.L"); _ankleL = Find("LowerLeg.L_end"); _footL = Find("Foot.L");
             _upperLegR = Find("UpperLeg.R"); _lowerLegR = Find("LowerLeg.R"); _ankleR = Find("LowerLeg.R_end"); _footR = Find("Foot.R");
-            if (!_body || !_head || !_armL.palm || !_armR.palm || !_footL || !_footR) { Destroy(_root.gameObject); return; }
+            if (!_body || !_head || !_palmL || !_palmR || !_footL || !_footR) { Destroy(_root.gameObject); return; }
 
             foreach (var t in _root.GetComponentsInChildren<Transform>())
                 _rest.Add((t, t.localPosition, t.localRotation, t.localScale));
@@ -86,31 +81,9 @@ namespace NewHeights
             _footHeight = _footL.position.y;
             _hipHalfWidth = Mathf.Abs(_root.InverseTransformPoint(_upperLegL.position).x);
             var fingerEnd = Find("Fingers.L_end");
-            _handLength = fingerEnd ? Vector3.Distance(_armL.palm.position, fingerEnd.position) : 0.5f;
+            _handLength = fingerEnd ? Vector3.Distance(_palmL.position, fingerEnd.position) : 0.5f;
             SetScale(defaultEyeHeight);
             if (!footsteps) footsteps = GetComponent<Footsteps>();
-        }
-
-        ArmState MakeArm(string suffix, float side, Transform controller)
-        {
-            string hand = side < 0 ? "{LeftHand}" : "{RightHand}";
-            return new ArmState
-            {
-                side = side,
-                shoulder = Find("Shoulder." + suffix),
-                upper = Find("UpperArm." + suffix),
-                lower = Find("LowerArm." + suffix),
-                palm = Find("Palm." + suffix),
-                knuckle = Find("MiddleHand." + suffix),
-                fingers = Find("Fingers." + suffix),
-                thumb1 = Find("Thumb1." + suffix),
-                thumb2 = Find("Thumb2." + suffix),
-                controller = controller,
-                interactor = controller ? controller.GetComponentInChildren<NearFarInteractor>(true) : null,
-                gripAction = Bind($"<XRController>{hand}/grip"),
-                triggerAction = Bind($"<XRController>{hand}/trigger"),
-                pole = new Vector3(side * 0.5f, -0.7f, -0.5f).normalized,
-            };
         }
 
         static InputAction Bind(string path)
@@ -208,9 +181,15 @@ namespace NewHeights
             Leg(_upperLegL, _lowerLegL, _ankleL, _footL, _footRestL, _left, fwd);
             Leg(_upperLegR, _lowerLegR, _ankleR, _footR, _footRestR, _right, fwd);
 
-            Lean(fwd);
-            UpdateArm(_armL, fwd, right);
-            UpdateArm(_armR, fwd, right);
+            float k = Mathf.Clamp01(14f * Time.deltaTime);
+            _gripL = Mathf.Lerp(_gripL, _gripActL.ReadValue<float>(), k);
+            _gripR = Mathf.Lerp(_gripR, _gripActR.ReadValue<float>(), k);
+            _triggerL = Mathf.Lerp(_triggerL, _trigActL.ReadValue<float>(), k);
+            _triggerR = Mathf.Lerp(_triggerR, _trigActR.ReadValue<float>(), k);
+            Arm(_upperArmL, _lowerArmL, _palmL, leftController, -1f, fwd, right);
+            Arm(_upperArmR, _lowerArmR, _palmR, rightController, 1f, fwd, right);
+            Fingers(_knuckleL, _fingersL, _thumb1L, _thumb2L, _gripL, _triggerL);
+            Fingers(_knuckleR, _fingersR, _thumb1R, _thumb2R, _gripR, _triggerR);
             _ready = true;
         }
 
@@ -322,21 +301,10 @@ namespace NewHeights
             foot.SetPositionAndRotation(ankle.position, Quaternion.AngleAxis(pitch, footRight) * footRot * footRest);
         }
 
-        void UpdateArm(ArmState arm, Vector3 fwd, Vector3 right)
+        void Arm(Transform upper, Transform lower, Transform palm, Transform controller, float side, Vector3 fwd, Vector3 right)
         {
-            float dt = Time.deltaTime;
-            float k = 1f - Mathf.Exp(-14f * dt);
-            arm.grip = Mathf.Lerp(arm.grip, arm.gripAction.ReadValue<float>(), k);
-            arm.trigger = Mathf.Lerp(arm.trigger, arm.triggerAction.ReadValue<float>(), k);
-            bool holding = arm.interactor && arm.interactor.hasSelection;
-            bool hovering = arm.interactor && !holding && arm.interactor.hasHover;
-            arm.holding = Mathf.Lerp(arm.holding, holding ? 1f : 0f, 1f - Mathf.Exp(-18f * dt));
-            arm.hover = Mathf.Lerp(arm.hover, hovering ? 1f : 0f, 1f - Mathf.Exp(-8f * dt));
-
-            var controller = arm.controller;
             if (!controller || !controller.gameObject.activeInHierarchy) return;
-            float side = arm.side;
-            var basis = SimulatorSpawner.Active && controller.parent ? controller.parent.rotation : controller.rotation;
+            var basis = SimulatorSpawner.Active ? Quaternion.LookRotation(fwd, Vector3.up) : controller.rotation;
             var cFwd = basis * Vector3.forward;
             var cRight = basis * Vector3.right;
             var fingersDir = Quaternion.AngleAxis(30f, cRight) * cFwd;
@@ -345,77 +313,26 @@ namespace NewHeights
             float hand = _handLength * Scale;
             var wrist = controller.position - fingersDir * hand * 0.35f + backDir * 0.015f;
 
-            Shrug(arm, wrist);
-
-            var toWrist = wrist - arm.upper.position;
-            float raised = Mathf.Clamp01(toWrist.y / 0.35f);
-            float across = Mathf.Clamp01(-Vector3.Dot(toWrist, right * side) / 0.3f);
-            var desiredPole = (Vector3.down * (0.75f - 0.45f * raised) + right * side * (0.45f + 0.35f * raised - 0.25f * across) - fwd * (0.4f - 0.2f * across)).normalized;
-            arm.pole = Vector3.Slerp(arm.pole, desiredPole, 1f - Mathf.Exp(-12f * dt));
-
-            float reach = Vector3.Distance(arm.upper.position, arm.lower.position) + Vector3.Distance(arm.lower.position, arm.palm.position);
-            float need = toWrist.magnitude;
+            var hint = upper.position + Vector3.down * 0.35f + right * side * 0.25f - fwd * 0.3f;
+            float reach = Vector3.Distance(upper.position, lower.position) + Vector3.Distance(lower.position, palm.position);
+            float need = Vector3.Distance(upper.position, wrist);
             if (need > reach * 0.98f)
             {
-                var sc = arm.upper.localScale;
-                sc.y *= Mathf.Min(need / (reach * 0.98f), 1.25f);
-                arm.upper.localScale = sc;
+                var sc = upper.localScale;
+                sc.y *= Mathf.Min(need / (reach * 0.98f), 1.8f);
+                upper.localScale = sc;
             }
-            Solve(arm.upper, arm.lower, arm.palm, wrist, arm.upper.position + arm.pole * 0.4f);
-            arm.palm.rotation = palmRot;
-
-            Fingers(arm);
+            Solve(upper, lower, palm, wrist, hint);
+            palm.rotation = palmRot;
         }
 
-        void Lean(Vector3 fwd)
+        static void Fingers(Transform knuckle, Transform fingers, Transform thumb1, Transform thumb2, float grip, float trigger)
         {
-            float target = 0f;
-            Vector3 dir = fwd;
-            if (_abdomen)
-            {
-                float torso = Vector3.Distance(_abdomen.position, _armL.upper.position);
-                float excess = 0f;
-                var sum = Vector3.zero;
-                foreach (var arm in new[] { _armL, _armR })
-                {
-                    if (!arm.controller || !arm.controller.gameObject.activeInHierarchy) continue;
-                    float reach = Vector3.Distance(arm.upper.position, arm.lower.position) + Vector3.Distance(arm.lower.position, arm.palm.position);
-                    var to = arm.controller.position - arm.upper.position;
-                    var flat = new Vector3(to.x, 0, to.z);
-                    excess = Mathf.Max(excess, to.magnitude - reach * 0.88f);
-                    sum += flat;
-                }
-                if (sum.sqrMagnitude > 1e-4f && Vector3.Dot(sum.normalized, fwd) > 0.2f) dir = sum.normalized;
-                else excess = 0f;
-                target = Mathf.Asin(Mathf.Clamp(excess / Mathf.Max(torso, 0.05f), 0f, 0.22f)) * Mathf.Rad2Deg;
-            }
-            _lean = Mathf.Lerp(_lean, target, 1f - Mathf.Exp(-10f * Time.deltaTime));
-            if (_abdomen && _lean > 0.01f)
-                _abdomen.rotation = Quaternion.AngleAxis(_lean, Vector3.Cross(Vector3.up, dir)) * _abdomen.rotation;
-        }
-
-        static void Shrug(ArmState arm, Vector3 wrist)
-        {
-            if (!arm.shoulder) return;
-            var rest = arm.upper.position - arm.shoulder.position;
-            float len = rest.magnitude;
-            if (len < 1e-5f) return;
-            rest /= len;
-            var toWrist = (wrist - arm.shoulder.position).normalized;
-            float lift = Mathf.Clamp01((wrist.y - arm.shoulder.position.y) / 0.3f + 0.4f);
-            var target = Vector3.Slerp(rest, toWrist, 0.06f + 0.16f * lift);
-            arm.shoulder.rotation = Quaternion.FromToRotation(rest, target) * arm.shoulder.rotation;
-        }
-
-        static void Fingers(ArmState arm)
-        {
-            float relaxed = Mathf.Lerp(0.4f, 0.12f, arm.hover);
-            float curl = Mathf.Lerp(relaxed, 1f, Mathf.Max(Mathf.Max(arm.grip, arm.trigger * 0.6f), arm.holding));
-            if (arm.knuckle) arm.knuckle.localRotation *= Quaternion.Euler(-45f * curl, 0, 0);
-            if (arm.fingers) arm.fingers.localRotation *= Quaternion.Euler(-70f * curl, 0, 0);
-            float thumb = Mathf.Lerp(0.15f, 0.85f, Mathf.Max(Mathf.Max(arm.grip, arm.trigger), arm.holding));
-            if (arm.thumb1) arm.thumb1.localRotation *= Quaternion.Euler(-14f * thumb, 0, 0);
-            if (arm.thumb2) arm.thumb2.localRotation *= Quaternion.Euler(-30f * thumb, 0, 0);
+            float curl = Mathf.Lerp(0.35f, 1f, Mathf.Max(grip, trigger * 0.6f));
+            if (knuckle) knuckle.localRotation *= Quaternion.Euler(-45f * curl, 0, 0);
+            if (fingers) fingers.localRotation *= Quaternion.Euler(-70f * curl, 0, 0);
+            float t = Mathf.Lerp(0.2f, 0.8f, Mathf.Max(grip, trigger));
+            if (thumb2) thumb2.localRotation *= Quaternion.Euler(-30f * t, 0, 0);
         }
 
         static void Solve(Transform a, Transform b, Transform c, Vector3 target, Vector3 hint)
@@ -454,11 +371,10 @@ namespace NewHeights
         void OnDestroy()
         {
             if (_root) Destroy(_root.gameObject);
-            foreach (var arm in new[] { _armL, _armR })
-            {
-                arm?.gripAction?.Dispose();
-                arm?.triggerAction?.Dispose();
-            }
+            _gripActL?.Dispose();
+            _gripActR?.Dispose();
+            _trigActL?.Dispose();
+            _trigActR?.Dispose();
         }
     }
 }
