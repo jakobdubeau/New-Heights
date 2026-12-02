@@ -221,6 +221,11 @@ namespace NewHeights
         {
             var flat = target - foot;
             flat.y = 0;
+            if (flat.magnitude > 1.2f)
+            {
+                foot = target;
+                return;
+            }
             if (flat.magnitude > 0.22f || Mathf.Abs(target.y - foot.y) > 0.15f)
                 foot = Vector3.MoveTowards(foot, target, (2.5f + flat.magnitude * 6f) * Time.deltaTime);
             foot.y = Mathf.Lerp(foot.y, target.y, 12f * Time.deltaTime);

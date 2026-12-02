@@ -19,6 +19,10 @@ namespace NewHeights
         {
             _block = new MaterialPropertyBlock();
             _interactable = GetComponent<XRBaseInteractable>();
+            _interactable.selectEntered.AddListener(e =>
+            {
+                if (!(e.interactorObject is UnityEngine.XR.Interaction.Toolkit.Interactors.XRSocketInteractor)) UISounds.Grab(transform.position);
+            });
             foreach (var r in GetComponentsInChildren<Renderer>())
             {
                 var mats = r.sharedMaterials;

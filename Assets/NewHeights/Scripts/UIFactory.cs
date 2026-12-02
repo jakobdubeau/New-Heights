@@ -96,7 +96,15 @@ namespace NewHeights
             colors.highlightedColor = new Color(1.25f, 1.25f, 1.25f, 1f);
             colors.pressedColor = new Color(0.8f, 0.8f, 0.8f, 1f);
             b.colors = colors;
-            b.onClick.AddListener(() => onClick?.Invoke());
+            b.onClick.AddListener(() =>
+            {
+                UISounds.Click();
+                onClick?.Invoke();
+            });
+            var trigger = go.AddComponent<EventTrigger>();
+            var enter = new EventTrigger.Entry { eventID = EventTriggerType.PointerEnter };
+            enter.callback.AddListener(_ => UISounds.Hover());
+            trigger.triggers.Add(enter);
 
             var label = Label(go.transform, text, fontSize, FontStyles.Bold);
             var lrt = label.rectTransform;
