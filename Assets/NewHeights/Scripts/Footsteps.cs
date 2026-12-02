@@ -15,7 +15,7 @@ namespace NewHeights
 
         public void PlayAt(Vector3 foot, float loudness)
         {
-            if (Time.timeSinceLevelLoad < 0.6f || Time.time - _last < 0.4f) return;
+            if (Time.timeSinceLevelLoad < 0.6f || Time.time - _last < 0.3f) return;
             if (!TryGround(foot + Vector3.up * 0.4f, out var hit)) return;
             var surface = SurfaceOf(hit.collider);
             var clips = surface switch

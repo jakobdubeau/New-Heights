@@ -12,7 +12,7 @@ namespace NewHeights
         public LayerMask groundMask = ~0;
         public float defaultEyeHeight = 1.62f;
         public Vector3 eyeOffsetUnits = new Vector3(0f, 0.42f, 0.62f);
-        const float StepThreshold = 0.34f;
+        const float StepThreshold = 0.3f;
         const float TurnThreshold = 40f;
         public float stepHeight = 0.09f;
         public Footsteps footsteps;
